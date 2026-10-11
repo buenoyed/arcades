@@ -231,29 +231,6 @@ async function searchGithub(query: string): Promise<ResolvedIdentity[]> {
 
 async function searchTwitter(query: string): Promise<ResolvedIdentity[]> {
   if (!/^[a-zA-Z0-9_]{1,15}$/.test(query)) return [];
-  const bearer = process.env.TWITTER_BEARER_TOKEN;
-  if (bearer) {
-    const { status, data } = await getJson<{
-      data?: { id: string; username: string; name?: string; profile_image_url?: string; public_metrics?: { followers_count?: number } };
-    }>(
-      `https://api.twitter.com/2/users/by/username/${encodeURIComponent(query)}?user.fields=profile_image_url,public_metrics,name`,
-      { headers: { Authorization: `Bearer ${bearer}` } },
-    );
-    if (data?.data) {
-      return [
-        {
-          provider: "twitter",
-          providerId: data.data.id,
-          handle: data.data.username,
-          displayName: data.data.name ?? data.data.username,
-          avatar: data.data.profile_image_url?.replace("_normal", "_400x400") ?? null,
-          url: `https://x.com/${data.data.username}`,
-          subtitle: `${(data.data.public_metrics?.followers_count ?? 0).toLocaleString()} followers`,
-        },
-      ];
-    }
-    if (status === 200 || status === 404) return [];
-  }
   const { data } = await getJson<{
     code?: number;
     user?: { id?: string | number; screen_name?: string; name?: string; followers?: number; avatar_url?: string };

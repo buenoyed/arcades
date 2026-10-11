@@ -24,7 +24,7 @@ scripts/         create-lookup-table.ts
 |---|---|---|
 | Encryption key for creator wallets | `openssl rand -hex 32` — **back it up offline. Lose it = lose every fee wallet.** | `WALLET_ENCRYPTION_KEY` |
 | Session secret | `openssl rand -hex 32` | `SESSION_SECRET` |
-| Solana RPC | [helius.dev](https://helius.dev) free plan → copy mainnet RPC + WSS URLs | `SOLANA_RPC_URL`, `NEXT_PUBLIC_SOLANA_RPC_URL`, `NEXT_PUBLIC_SOLANA_WSS_URL` |
+| Solana RPC (server-only) | [helius.dev](https://helius.dev) free plan → mainnet RPC URL | `SOLANA_RPC_URL` |
 | Reown AppKit (wallet connect + email/social login) | [dashboard.reown.com](https://dashboard.reown.com) → new project (AppKit) | `NEXT_PUBLIC_REOWN_PROJECT_ID` |
 
 In the Reown dashboard, add `https://usearcades.fun` to the project's **allowed domains**. Phantom, Solflare, Backpack, WalletConnect wallets, email and Google/X/Discord/GitHub/Apple login all work out of the box.
@@ -39,7 +39,7 @@ The callback URL is always `https://usearcades.fun/api/auth/{provider}/callback`
 | itch.io | itch.io → Settings → API keys → **OAuth applications** | Redirect: `{APP_URL}/auth/itch` (not `/api/...`). Scope `profile:me`. | `ITCH_CLIENT_ID` |
 | Roblox | create.roblox.com → Dashboard → **Credentials → OAuth 2.0 Apps** | `/api/auth/roblox/callback`, scopes `openid profile`. Unreviewed apps are capped at a few users, so submit for review before launch. | `ROBLOX_CLIENT_ID/SECRET` |
 | GitHub | github.com/settings/developers → **New OAuth App** | `/api/auth/github/callback` | `GITHUB_CLIENT_ID/SECRET` (+ optional `GITHUB_TOKEN` for higher lookup limits) |
-| X | developer.x.com → your app → **User authentication settings**: OAuth 2.0, Web App (confidential) | `/api/auth/twitter/callback` | `TWITTER_CLIENT_ID/SECRET` (+ optional `TWITTER_BEARER_TOKEN`; without it, lookups use fxtwitter) |
+| X | developer.x.com → your app → **User authentication settings**: OAuth 2.0, Web App (confidential) | `/api/auth/twitter/callback` | `TWITTER_CLIENT_ID/SECRET` |
 | Twitch | dev.twitch.tv/console → **Register application** (Confidential) | `/api/auth/twitch/callback`. The same keys power channel search. | `TWITCH_CLIENT_ID/SECRET` |
 | YouTube | console.cloud.google.com → enable **YouTube Data API v3** → OAuth consent screen → OAuth client (Web) + an API key | `/api/auth/youtube/callback`. Scope `youtube.readonly` is "sensitive", so Google verification is needed past 100 users. | `GOOGLE_CLIENT_ID/SECRET`, `YOUTUBE_API_KEY` |
 
@@ -53,7 +53,6 @@ If a platform isn't configured, its button shows "isn't configured yet" and noth
   ALT_AUTHORITY_SECRET=<base58 key of a wallet with ~0.02 SOL> npx tsx scripts/create-lookup-table.ts
   ```
   Then set `LAUNCH_LOOKUP_TABLE=<printed address>`.
-- **IPFS fallback.** Coin metadata goes to pump.fun's IPFS first. Add `PINATA_JWT` from pinata.cloud as a backup.
 - **Launch fee (optional).** Set `LAUNCH_FEE_LAMPORTS` and `TREASURY_ADDRESS` to charge per launch. The default is free.
 
 ## 4. Deploying
