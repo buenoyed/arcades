@@ -4,7 +4,7 @@ The game launchpad on pump.fun: a boot screen and 3D PSP intro, then launch coin
 
 ```bash
 npm install
-npm run dev                     # http://localhost:3000
+npm run dev                     # local dev (set NEXT_PUBLIC_APP_URL=http://localhost:3000 while doing so)
 npm run build && npm start      # production
 ```
 
@@ -27,11 +27,11 @@ scripts/         create-lookup-table.ts
 | Solana RPC | [helius.dev](https://helius.dev) free plan → copy mainnet RPC + WSS URLs | `SOLANA_RPC_URL`, `NEXT_PUBLIC_SOLANA_RPC_URL`, `NEXT_PUBLIC_SOLANA_WSS_URL` |
 | Reown AppKit (wallet connect + email/social login) | [dashboard.reown.com](https://dashboard.reown.com) → new project (AppKit) | `NEXT_PUBLIC_REOWN_PROJECT_ID` |
 
-In the Reown dashboard, add `http://localhost:3000` and your production domain to the project's **allowed domains**. Phantom, Solflare, Backpack, WalletConnect wallets, email and Google/X/Discord/GitHub/Apple login all work out of the box.
+In the Reown dashboard, add `https://usearcades.fun` to the project's **allowed domains**. Phantom, Solflare, Backpack, WalletConnect wallets, email and Google/X/Discord/GitHub/Apple login all work out of the box.
 
 ## 2. Sign-in apps devs use to claim (add the ones you want)
 
-The callback URL is always `{NEXT_PUBLIC_APP_URL}/api/auth/{provider}/callback`.
+The callback URL is always `https://usearcades.fun/api/auth/{provider}/callback`.
 
 | Platform | Create the app at | Callback / notes | Env |
 |---|---|---|---|
