@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { IdentityPicker, type PickedIdentity } from "@/components/identity-picker";
 import { useWallet } from "@/components/wallet";
 import { providerMeta } from "@/lib/providers";
+import { CREATOR_LAUNCH_FEE_SOL } from "@/lib/env";
 
 type Stage = "idle" | "upload" | "sign" | "buy" | "confirm" | "done";
 
@@ -224,6 +225,10 @@ export function LaunchForm() {
               <span>Dev buy</span>
               <span>{Number(devBuy) > 0 ? `${devBuy} SOL` : "None"}</span>
             </div>
+            <div className="kv">
+              <span>Launch fee (to the creator)</span>
+              <span>{CREATOR_LAUNCH_FEE_SOL} SOL</span>
+            </div>
           </div>
           {meta && <p className="hint" style={{ margin: 0 }}>{meta.proof}</p>}
           {error && <div className="notice notice--err">{error}</div>}
@@ -236,8 +241,9 @@ export function LaunchForm() {
             {wallet.address ? "Launch coin" : "Connect wallet to launch"}
           </button>
           <p className="hint" style={{ margin: 0 }}>
-            You pay pump.fun's network costs (about 0.02 SOL) plus any dev buy. You never get the creator fees: only the
-            verified {meta?.label ?? "creator"} account can claim them.
+            You pay pump.fun's network costs (about 0.02 SOL), a {CREATOR_LAUNCH_FEE_SOL} SOL launch fee that goes straight
+            to the creator's fee wallet, and any dev buy. You never get the creator fees: only the verified{" "}
+            {meta?.label ?? "creator"} account can claim them.
           </p>
         </div>
       </aside>

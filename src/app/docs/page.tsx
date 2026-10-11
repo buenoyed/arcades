@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PROVIDERS } from "@/lib/providers";
 import { ProviderLogo } from "@/components/logo";
+import { CREATOR_LAUNCH_FEE_SOL } from "@/lib/env";
 
 export const metadata: Metadata = { title: "Docs" };
 
@@ -41,8 +42,9 @@ export default function DocsPage() {
             <li>Approve one transaction. It creates the coin on pump.fun with the creator's dedicated fee wallet set as the coin's creator.</li>
           </ol>
           <p>
-            You pay pump.fun's account rent (about 0.02 SOL) plus whatever you choose to dev-buy. Your coin shows up on
-            pump.fun, DexScreener and every Solana terminal right away.
+            You pay pump.fun's account rent (about 0.02 SOL), a {CREATOR_LAUNCH_FEE_SOL} SOL launch fee and whatever you
+            choose to dev-buy. The launch fee goes straight to the creator's fee wallet, so they can claim it along with
+            their trading fees. Your coin shows up on pump.fun, DexScreener and every Solana terminal right away.
           </p>
 
           <h2 id="fees">Where the fees go</h2>

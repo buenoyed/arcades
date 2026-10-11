@@ -53,7 +53,7 @@ If a platform isn't configured, its button shows "isn't configured yet" and noth
   ALT_AUTHORITY_SECRET=<base58 key of a wallet with ~0.02 SOL> npx tsx scripts/create-lookup-table.ts
   ```
   Then set `LAUNCH_LOOKUP_TABLE=<printed address>`.
-- **Launch fee (optional).** Set `LAUNCH_FEE_LAMPORTS` and `TREASURY_ADDRESS` to charge per launch. The default is free.
+- **Launch fee.** Every launch sends 0.01 SOL (`CREATOR_LAUNCH_FEE_SOL` in `src/lib/env.ts`) to the creator's fee wallet, claimable with their trading fees.
 
 ## 4. Deploying
 

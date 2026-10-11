@@ -6,11 +6,5 @@ export function rpcUrl() {
   return process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
 }
 
-export function launchFeeLamports() {
-  const value = Number(process.env.LAUNCH_FEE_LAMPORTS || 0);
-  return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
-}
-
-export function treasuryAddress() {
-  return process.env.TREASURY_ADDRESS || "";
-}
+/** Paid by the launcher straight into the creator's fee wallet, claimable with the trading fees. */
+export const CREATOR_LAUNCH_FEE_SOL = 0.01;

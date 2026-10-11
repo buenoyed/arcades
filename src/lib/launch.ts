@@ -11,7 +11,7 @@ import {
 import { NATIVE_MINT } from "@solana/spl-token";
 import BN from "bn.js";
 import { PUMP_SDK, bondingCurvePda, getBuyTokenAmountFromSolAmount } from "@pump-fun/pump-sdk";
-import { launchFeeLamports, treasuryAddress } from "@/lib/env";
+import { CREATOR_LAUNCH_FEE_SOL } from "@/lib/env";
 import { LAMPORTS, connection, pump } from "@/lib/solana";
 
 export const MAX_DEV_BUY_SOL = 50;
@@ -36,7 +36,7 @@ function computeBudget(units: number) {
   ];
 }
 
-/** Raw launch instructions: [create, (createAta, buy)?] plus optional platform fee. */
+/** Raw launch instructions: [create, (createAta, buy)?] plus the creator launch fee. */
 export async function launchInstructions(input: {
   mint: PublicKey;
   launcher: PublicKey;
@@ -90,12 +90,13 @@ export async function launchInstructions(input: {
     ];
   }
 
-  const extra: TransactionInstruction[] = [];
-  const fee = launchFeeLamports();
-  const treasury = treasuryAddress();
-  if (fee > 0 && treasury) {
-    extra.push(SystemProgram.transfer({ fromPubkey: input.launcher, toPubkey: new PublicKey(treasury), lamports: fee }));
-  }
+  const extra = [
+    SystemProgram.transfer({
+      fromPubkey: input.launcher,
+      toPubkey: input.creatorWallet,
+      lamports: Math.round(CREATOR_LAUNCH_FEE_SOL * LAMPORTS),
+    }),
+  ];
   return { create, buy, extra };
 }
 
