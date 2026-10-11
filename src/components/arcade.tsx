@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
-const MUSIC_VOL = 0.3;
+const MUSIC_VOL = 0.18;
 
 type Blip = "press" | "move" | "back" | "start" | "coin";
 
