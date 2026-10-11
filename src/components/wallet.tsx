@@ -1,10 +1,10 @@
 "use client";
 
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
-import { PrivyProvider, usePrivy } from "@privy-io/react-auth";
-import { toSolanaWalletConnectors, useSignAndSendTransaction, useWallets } from "@privy-io/react-auth/solana";
-import { createSolanaRpc, createSolanaRpcSubscriptions } from "@solana/kit";
-import bs58 from "bs58";
+import { createAppKit, useAppKit, useAppKitAccount, useAppKitProvider, useDisconnect } from "@reown/appkit/react";
+import { solana } from "@reown/appkit/networks";
+import { SolanaAdapter, type Provider } from "@reown/appkit-adapter-solana/react";
+import { VersionedTransaction } from "@solana/web3.js";
 
 type WalletState = {
   configured: boolean;
@@ -22,10 +22,10 @@ const WalletContext = createContext<WalletState>({
   ready: true,
   address: null,
   label: null,
-  connect: () => alert("Wallet login isn't configured yet. Set NEXT_PUBLIC_PRIVY_APP_ID."),
+  connect: () => alert("Wallet connect isn't configured yet. Set NEXT_PUBLIC_REOWN_PROJECT_ID."),
   disconnect: async () => undefined,
   send: async () => {
-    throw new Error("Wallet login isn't configured yet.");
+    throw new Error("Wallet connect isn't configured yet.");
   },
 });
 
@@ -40,80 +40,74 @@ function fromBase64(value: string) {
   return bytes;
 }
 
-function PrivyBridge({ children }: { children: ReactNode }) {
-  const { ready, authenticated, login, logout, user } = usePrivy();
-  const { wallets, ready: walletsReady } = useWallets();
-  const { signAndSendTransaction } = useSignAndSendTransaction();
-  const wallet = authenticated ? wallets[0] : undefined;
+const projectId = process.env.NEXT_PUBLIC_REOWN_PROJECT_ID;
+const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
+
+if (projectId) {
+  createAppKit({
+    projectId,
+    adapters: [new SolanaAdapter()],
+    networks: [solana],
+    defaultNetwork: solana,
+    metadata: {
+      name: "ARCADES",
+      description: "The game launchpad on pump.fun. Fees fund the game.",
+      url: typeof window !== "undefined" ? window.location.origin : appUrl,
+      icons: [`${appUrl}/assets/img/dice.png`],
+    },
+    themeMode: "dark",
+    themeVariables: {
+      "--w3m-accent": "#ffffff",
+      "--w3m-color-mix": "#000000",
+      "--w3m-color-mix-strength": 40,
+      "--w3m-border-radius-master": "0px",
+      "--w3m-font-family": "ui-monospace, SFMono-Regular, Menlo, monospace",
+    },
+    features: {
+      analytics: false,
+      email: true,
+      socials: ["google", "x", "discord", "github", "apple"],
+      emailShowWallets: true,
+      swaps: false,
+      onramp: false,
+    },
+  });
+}
+
+function ReownBridge({ children }: { children: ReactNode }) {
+  const { open } = useAppKit();
+  const { disconnect } = useDisconnect();
+  const account = useAppKitAccount({ namespace: "solana" });
+  const { walletProvider } = useAppKitProvider<Provider>("solana");
+  const address = account.isConnected ? account.address ?? null : null;
 
   const send = useCallback(
     async (base64: string) => {
-      if (!wallet) throw new Error("Connect a Solana wallet first.");
-      const { signature } = await signAndSendTransaction({
-        transaction: fromBase64(base64),
-        wallet,
-        chain: "solana:mainnet",
-      });
-      return bs58.encode(signature);
+      if (!address || !walletProvider) throw new Error("Connect a Solana wallet first.");
+      return walletProvider.signAndSendTransaction(VersionedTransaction.deserialize(fromBase64(base64)));
     },
-    [wallet, signAndSendTransaction],
+    [address, walletProvider],
   );
 
-  const label =
-    user?.email?.address ?? user?.twitter?.username ?? user?.google?.email ?? user?.discord?.username ?? null;
+  const label = account.embeddedWalletInfo?.user?.email ?? account.embeddedWalletInfo?.user?.username ?? null;
 
   const value = useMemo<WalletState>(
     () => ({
       configured: true,
-      ready: ready && walletsReady,
-      address: wallet?.address ?? null,
+      ready: account.status !== "connecting" && account.status !== "reconnecting",
+      address,
       label,
-      connect: () => login(),
-      disconnect: () => logout(),
+      connect: () => void open({ view: "Connect", namespace: "solana" }),
+      disconnect: () => disconnect({ namespace: "solana" }),
       send,
     }),
-    [ready, walletsReady, wallet?.address, label, login, logout, send],
+    [account.status, address, label, open, disconnect, send],
   );
 
   return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>;
 }
 
-const solanaConnectors = typeof window !== "undefined" ? toSolanaWalletConnectors() : undefined;
-
 export function WalletProvider({ children }: { children: ReactNode }) {
-  const appId = process.env.NEXT_PUBLIC_PRIVY_APP_ID;
-  const rpc = process.env.NEXT_PUBLIC_SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
-  const wss = process.env.NEXT_PUBLIC_SOLANA_WSS_URL || rpc.replace(/^http/, "ws");
-
-  const rpcs = useMemo(
-    () => ({
-      "solana:mainnet": { rpc: createSolanaRpc(rpc), rpcSubscriptions: createSolanaRpcSubscriptions(wss) },
-    }),
-    [rpc, wss],
-  );
-
-  if (!appId) return <>{children}</>;
-
-  return (
-    <PrivyProvider
-      appId={appId}
-      clientId={process.env.NEXT_PUBLIC_PRIVY_CLIENT_ID || undefined}
-      config={{
-        appearance: {
-          theme: "dark",
-          accentColor: "#ffffff",
-          logo: "/assets/img/dice.png",
-          landingHeader: "Enter the ARCADES",
-          walletChainType: "solana-only",
-          walletList: ["phantom", "solflare", "backpack", "detected_solana_wallets"],
-        },
-        loginMethods: ["wallet", "email", "google", "twitter", "discord"],
-        embeddedWallets: { solana: { createOnLogin: "users-without-wallets" }, ethereum: { createOnLogin: "off" } },
-        externalWallets: { solana: { connectors: solanaConnectors } },
-        solana: { rpcs },
-      }}
-    >
-      <PrivyBridge>{children}</PrivyBridge>
-    </PrivyProvider>
-  );
+  if (!projectId) return <>{children}</>;
+  return <ReownBridge>{children}</ReownBridge>;
 }

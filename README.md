@@ -25,13 +25,9 @@ scripts/         create-lookup-table.ts
 | Encryption key for creator wallets | `openssl rand -hex 32` — **back it up offline. Lose it = lose every fee wallet.** | `WALLET_ENCRYPTION_KEY` |
 | Session secret | `openssl rand -hex 32` | `SESSION_SECRET` |
 | Solana RPC | [helius.dev](https://helius.dev) free plan → copy mainnet RPC + WSS URLs | `SOLANA_RPC_URL`, `NEXT_PUBLIC_SOLANA_RPC_URL`, `NEXT_PUBLIC_SOLANA_WSS_URL` |
-| Privy (wallet + social login) | [dashboard.privy.io](https://dashboard.privy.io) → new app | `NEXT_PUBLIC_PRIVY_APP_ID` (+ optional `NEXT_PUBLIC_PRIVY_CLIENT_ID`) |
+| Reown AppKit (wallet connect + email/social login) | [dashboard.reown.com](https://dashboard.reown.com) → new project (AppKit) | `NEXT_PUBLIC_REOWN_PROJECT_ID` |
 
-In the Privy dashboard:
-- **Login methods:** Wallet, Email, Google, X and Discord.
-- **Embedded wallets:** enable Solana.
-- **External wallets:** enable Solana (Phantom, Solflare, Backpack).
-- **Allowed domains:** add `http://localhost:3000` and your production domain.
+In the Reown dashboard, add `http://localhost:3000` and your production domain to the project's **allowed domains**. Phantom, Solflare, Backpack, WalletConnect wallets, email and Google/X/Discord/GitHub/Apple login all work out of the box.
 
 ## 2. Sign-in apps devs use to claim (add the ones you want)
 
@@ -63,7 +59,7 @@ If a platform isn't configured, its button shows "isn't configured yet" and noth
 ## 4. Deploying
 
 - The app stores data in `data/arcades.json` and encrypted keys in `data/wallets/`. Host it somewhere with a **persistent disk**: Railway volume, Fly volume, Render disk or a VPS. Vercel serverless won't work because its filesystem is wiped.
-- Set `NEXT_PUBLIC_APP_URL` to your real domain, update every OAuth callback, and add the domain to Privy.
+- Set `NEXT_PUBLIC_APP_URL` to your real domain, update every OAuth callback, and add the domain to Reown's allowed domains.
 - Back up `WALLET_ENCRYPTION_KEY` and `data/` together. Each one is useless without the other.
 - Run a single instance. The store is a single file.
 
