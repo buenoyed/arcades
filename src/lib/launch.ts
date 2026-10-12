@@ -10,9 +10,10 @@ import {
 } from "@solana/web3.js";
 import { NATIVE_MINT } from "@solana/spl-token";
 import BN from "bn.js";
-import { PUMP_SDK, bondingCurvePda, getBuyTokenAmountFromSolAmount } from "@pump-fun/pump-sdk";
+import { PUMP_SDK, bondingCurvePda, feeSharingConfigPda, getBuyTokenAmountFromSolAmount } from "@pump-fun/pump-sdk";
 import { CREATOR_LAUNCH_FEE_SOL } from "@/lib/env";
 import { LAMPORTS, connection, pump } from "@/lib/solana";
+import { SPLIT_SETUP_LAMPORTS, rewardsAddress } from "@/lib/split";
 
 export const MAX_DEV_BUY_SOL = 50;
 const TX_LIMIT = 1232;
@@ -94,9 +95,17 @@ export async function launchInstructions(input: {
     SystemProgram.transfer({
       fromPubkey: input.launcher,
       toPubkey: input.creatorWallet,
-      lamports: Math.round(CREATOR_LAUNCH_FEE_SOL * LAMPORTS),
+      lamports: Math.round(CREATOR_LAUNCH_FEE_SOL * LAMPORTS) + SPLIT_SETUP_LAMPORTS,
     }),
   ];
+  const rewards = rewardsAddress();
+  const [rewardsBalance, rent] = await Promise.all([
+    connection().getBalance(rewards).catch(() => 0),
+    connection().getMinimumBalanceForRentExemption(0),
+  ]);
+  if (rewardsBalance < rent) {
+    extra.push(SystemProgram.transfer({ fromPubkey: input.launcher, toPubkey: rewards, lamports: rent - rewardsBalance }));
+  }
   return { create, buy, extra };
 }
 
@@ -153,10 +162,11 @@ export async function buildLaunchTransaction(input: {
   };
 }
 
-/** True once the bonding curve exists on-chain with our dedicated wallet as its creator. */
+/** True once the bonding curve exists on-chain with our dedicated wallet (or its fee split) as its creator. */
 export async function verifyLaunched(mint: string, creatorWallet: string) {
   const info = await connection().getAccountInfo(bondingCurvePda(mint), "confirmed");
   if (!info) return false;
   const curve = PUMP_SDK.decodeBondingCurveNullable(info);
-  return Boolean(curve && curve.creator.toBase58() === creatorWallet);
+  if (!curve) return false;
+  return curve.creator.toBase58() === creatorWallet || curve.creator.equals(feeSharingConfigPda(new PublicKey(mint)));
 }

@@ -11,7 +11,8 @@ export async function GET() {
     identities.map(async (identity) => {
       const creator = getCreator(identity.key);
       if (!creator) return null;
-      const balances = await creatorBalances(creator.walletAddress).catch(() => null);
+      const splitMints = tokensForCreator(identity.key).filter((token) => token.split).map((token) => token.mint);
+      const balances = await creatorBalances(creator.walletAddress, splitMints).catch(() => null);
       const claims = claimsForCreator(identity.key);
       return {
         creator,

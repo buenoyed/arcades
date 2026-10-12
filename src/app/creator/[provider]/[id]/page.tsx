@@ -30,10 +30,13 @@ export default async function CreatorPage({ params }: Props) {
   const meta = providerMeta(provider);
   const [tokens, balances] = await Promise.all([
     marketTokens(tokensForCreator(key)),
-    creatorBalances(creator.walletAddress).catch(() => null),
+    creatorBalances(
+      creator.walletAddress,
+      tokensForCreator(key).filter((token) => token.split).map((token) => token.mint),
+    ).catch(() => null),
   ]);
   const claimed = claimsForCreator(key).reduce((sum, item) => sum + Number(item.lamports), 0);
-  const waiting = balances ? balances.claimableLamports : null;
+  const waiting = balances ? balances.claimableLamports + balances.pendingSplitLamports : null;
 
   return (
     <section className="section">

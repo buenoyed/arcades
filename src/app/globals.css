@@ -190,6 +190,14 @@ img[src*="steamstatic"]{object-fit:contain!important;background:#000}
 .prov h3{font-family:var(--f-px);font-weight:400;font-size:.65rem;margin:0}
 .prov p{margin:0;font-size:.8rem;color:var(--dim);flex:1}
 .acct{border:2px solid var(--fg);padding:1.2rem;display:grid;gap:1rem}
+.tbl{border:2px solid var(--fg);display:grid}
+.tbl__row{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:1rem;align-items:center;padding:.6rem 1rem;border-bottom:1px dashed var(--faint);font-size:.86rem;color:inherit;text-decoration:none}
+.tbl__row:last-child{border-bottom:0}
+a.tbl__row:hover{background:var(--faint)}
+.tbl__head{font-family:var(--f-silk);font-size:.74rem;color:var(--dim);border-bottom:2px solid var(--fg)}
+.prize{border:2px solid var(--fg);padding:1rem;display:grid;gap:.6rem}
+.prize__code{font-family:var(--f-px);font-size:.9rem;letter-spacing:.06em;word-break:break-all}
+@media (max-width:640px){.tbl__row{grid-template-columns:1fr;gap:.25rem}.tbl__head{display:none}}
 .acct__head{display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
 .big{font-family:var(--f-px);font-size:clamp(1rem,2.4vw,1.5rem);line-height:1.3}
 

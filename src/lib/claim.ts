@@ -13,8 +13,10 @@ import {
   createCloseAccountInstruction,
   getAssociatedTokenAddressSync,
 } from "@solana/spl-token";
+import { feeSharingConfigPda } from "@pump-fun/pump-sdk";
 import { coinCreatorVaultAtaPda, coinCreatorVaultAuthorityPda } from "@pump-fun/pump-swap-sdk";
 import { connection, pump } from "@/lib/solana";
+import { CREATOR_SHARE_BPS } from "@/lib/split";
 import { unlockKeypair } from "@/lib/vault";
 
 const TX_FEE = 5_000;
@@ -24,6 +26,8 @@ export type CreatorBalances = {
   ammLamports: number;
   walletLamports: number;
   claimableLamports: number;
+  /** The creator's half of fees still in fee-split vaults; paid into the fee wallet every payout round. */
+  pendingSplitLamports: number;
 };
 
 function ammVaultAta(creator: PublicKey) {
@@ -38,18 +42,28 @@ async function ammVaultLamports(creator: PublicKey) {
   return { exists: true, lamports: Number(balance?.value.amount ?? 0) };
 }
 
-export async function creatorBalances(walletAddress: string): Promise<CreatorBalances> {
+export async function creatorBalances(walletAddress: string, splitMints: string[] = []): Promise<CreatorBalances> {
   const creator = new PublicKey(walletAddress);
-  const [curve, amm, wallet] = await Promise.all([
+  const [curve, amm, wallet, pending] = await Promise.all([
     pump().getCreatorVaultBalance(creator).then((value) => value.toNumber()).catch(() => 0),
     ammVaultLamports(creator).catch(() => ({ exists: false, lamports: 0 })),
     connection().getBalance(creator).catch(() => 0),
+    Promise.all(
+      splitMints.map((mint) =>
+        pump()
+          .getCreatorVaultBalance(feeSharingConfigPda(new PublicKey(mint)))
+          .then((value) => value.toNumber())
+          .catch(() => 0),
+      ),
+    ),
   ]);
+  const pendingVaults = pending.reduce((sum, value) => sum + value, 0);
   return {
     curveLamports: curve,
     ammLamports: amm.lamports,
     walletLamports: wallet,
     claimableLamports: curve + amm.lamports + wallet,
+    pendingSplitLamports: Math.floor((pendingVaults * CREATOR_SHARE_BPS) / 10_000),
   };
 }
 
@@ -134,12 +148,15 @@ export async function buildClaimInstructions(walletAddress: string, destination:
   return { instructions, payout };
 }
 
-/** Sends whatever already sits in the creator wallet to `destination`; the creator wallet pays the fee. */
+/**
+ * Sends what sits in the creator wallet to `destination`; the creator wallet pays the fee.
+ * The rent reserve stays so the wallet remains a valid fee-split recipient.
+ */
 export async function withdrawCreatorWallet(creatorKey: string, walletAddress: string, destination: PublicKey) {
   const conn = connection();
   const creator = new PublicKey(walletAddress);
-  const balance = await conn.getBalance(creator);
-  const amount = balance - TX_FEE;
+  const [balance, reserve] = await Promise.all([conn.getBalance(creator), conn.getMinimumBalanceForRentExemption(0)]);
+  const amount = balance - TX_FEE - reserve;
   if (amount <= 0) throw new Error("The creator wallet is empty.");
 
   const keypair = unlockKeypair(creatorKey);

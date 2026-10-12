@@ -98,12 +98,21 @@ export default function PrivacyPage() {
             using a server key that never leaves our servers, and it is only used to sign claims requested by the verified
             owner, or exported to them after a fresh sign-in.
           </p>
+          <h3>Holder rewards</h3>
+          <p>
+            To run the Steam gift card draws we read public token balances from the blockchain and publish each draw&apos;s
+            winning wallet address, prize value and random seed. Gift cards are bought from Bitrefill with SOL; we send
+            Bitrefill only the order, never your identity. The gift card code is stored encrypted and shown only to the
+            winning wallet after it signs a free message that proves ownership. That signature is checked once and not
+            stored.
+          </p>
 
           <h2>6. Sharing</h2>
           <p>We do not sell personal information. We share information only with:</p>
           <ul>
             <li>the sign-in provider you choose, as part of its official login;</li>
             <li>Solana RPC providers and pump.fun, to send transactions and upload coin metadata to IPFS (which is public);</li>
+            <li>Bitrefill, to buy the Steam gift cards given to holders;</li>
             <li>our hosting provider, which stores the service&apos;s data on our behalf;</li>
             <li>authorities, if required by law.</li>
           </ul>

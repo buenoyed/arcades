@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { DocsNav, type DocGroup } from "@/components/docs-nav";
 import { ProviderLogo } from "@/components/logo";
-import { CREATOR_LAUNCH_FEE_SOL } from "@/lib/env";
+import { CREATOR_LAUNCH_FEE_SOL, MIN_HOLDING_TOKENS, REWARDS_ROUND_MINUTES } from "@/lib/env";
 import { PROVIDERS } from "@/lib/providers";
 
 export const metadata: Metadata = { title: "Docs" };
 
 const GROUPS: DocGroup[] = [
   { title: "Start", items: [["overview", "Overview"], ["start", "Getting started"]] },
-  { title: "Launching", items: [["launch", "Launching a coin"], ["fees", "Fees"], ["platforms", "Platforms"]] },
+  { title: "Launching", items: [["launch", "Launching a coin"], ["fees", "Fees"], ["rewards", "Holder rewards"], ["platforms", "Platforms"]] },
   { title: "Creators", items: [["claim", "Claiming"], ["wallet", "Your fee wallet"]] },
   { title: "More", items: [["faq", "FAQ"]] },
 ];
@@ -24,8 +24,9 @@ export default function DocsPage() {
             <h1>Overview</h1>
             <p>
               ARCADES is a pump.fun launchpad for games. You launch a coin for a real Steam game, Steam account, itch.io dev,
-              Roblox creator, GitHub project, X account, Twitch streamer or YouTube channel. Fees from that coin go to a
-              wallet made for that account, not a random address copied from a bio.
+              Roblox creator, GitHub project, X account, Twitch streamer or YouTube channel. Half the coin&apos;s fees go to a
+              wallet made for that account, not a random address copied from a bio. The other half buys Steam gift cards
+              for its holders.
             </p>
             <div className="facts">
               <h4>Key facts</h4>
@@ -78,18 +79,46 @@ export default function DocsPage() {
               <tbody>
                 <tr><td>pump.fun network and account costs</td><td>about 0.02 SOL</td></tr>
                 <tr><td>Launch fee, paid to the creator&apos;s fee wallet</td><td>{CREATOR_LAUNCH_FEE_SOL} SOL</td></tr>
+                <tr><td>Fee split account on pump.fun (rent)</td><td>about 0.006 SOL</td></tr>
                 <tr><td>Dev buy</td><td>optional, your choice</td></tr>
               </tbody>
             </table>
             <h3>Where trading fees go</h3>
             <p>
-              pump.fun pays a creator fee on every trade to the coin&apos;s creator wallet, on the bonding curve and on PumpSwap
-              after graduation. On ARCADES that wallet belongs to the creator account, for example{" "}
-              <code>steam:1145360</code> or <code>itch:somedev</code>.
+              pump.fun pays a creator fee on every trade, on the bonding curve and on PumpSwap after graduation. Every coin
+              launched on ARCADES uses pump.fun&apos;s fee sharing, locked at a 50/50 split right after launch:
             </p>
+            <table>
+              <tbody>
+                <tr><td>Creator fee wallet (for example <code>steam:1145360</code>)</td><td>50%</td></tr>
+                <tr><td>Steam gift cards for holders</td><td>50%</td></tr>
+              </tbody>
+            </table>
             <p>
-              Every coin launched for the same account pays into the same wallet, and one claim collects everything. ARCADES
-              takes no cut of creator fees.
+              The split is locked, so nobody can change it later, ARCADES included. Every {REWARDS_ROUND_MINUTES} minutes we
+              pay out both halves. The creator&apos;s half waits in their fee wallet until they claim it. The holder half buys
+              gift cards automatically. ARCADES takes no cut.
+            </p>
+          </section>
+
+          <section id="rewards">
+            <h2>Holder rewards</h2>
+            <ol>
+              <li>Every {REWARDS_ROUND_MINUTES} minutes the holder half of each coin&apos;s fees goes into that coin&apos;s prize pool.</li>
+              <li>Once a pool can cover a Steam gift card (from $5), we buy one through Bitrefill.</li>
+              <li>
+                A winner is drawn from every wallet holding at least {MIN_HOLDING_TOKENS.toLocaleString("en-US")} of that coin.
+                Your chance is your share of the total eligible balance: hold 10% of it, win about 10% of the cards.
+              </li>
+              <li>
+                Go to <Link className="link" href="/rewards">Rewards</Link>, connect your wallet and sign a message. Your code
+                shows up there. Redeem it on Steam.
+              </li>
+            </ol>
+            <p>
+              The draw uses a recent Solana blockhash as its random seed, and every draw is listed publicly. Liquidity pools,
+              the creator&apos;s fee wallet and program accounts can&apos;t win. Signing the message is free and sends no
+              transaction. Cards are US-region Steam Wallet codes.
             </p>
           </section>
 
@@ -122,7 +151,7 @@ export default function DocsPage() {
             <ol>
               <li>Go to <Link className="link" href="/claim">Claim</Link> and sign in with the account the coin was launched for.</li>
               <li>Connect any Solana wallet. That&apos;s where the money goes.</li>
-              <li>Press Claim. One transaction collects your fees from pump.fun and PumpSwap, plus any launch fees, and pays them to your wallet.</li>
+              <li>Press Claim. One transaction pays your half of the fees, plus any launch fees, to your wallet. Claim whenever you like; nothing is sent automatically.</li>
             </ol>
             <p>The server co-signs only the transaction it built, so the payout can&apos;t be redirected.</p>
           </section>
@@ -142,7 +171,8 @@ export default function DocsPage() {
             <h2>FAQ</h2>
             <p><b>Can I launch a coin for a game I don&apos;t own?</b> Yes, as on pump.fun. You just can&apos;t take its fees. They wait for the real dev.</p>
             <p><b>What if the dev never claims?</b> The fees stay in that account&apos;s wallet and pump.fun vaults. No one else can withdraw them.</p>
-            <p><b>Does ARCADES take a cut?</b> No. pump.fun&apos;s normal protocol fees apply to trades.</p>
+            <p><b>Does ARCADES take a cut?</b> No. Half the creator fees go to the creator and half to holders as Steam gift cards. pump.fun&apos;s normal protocol fees apply to trades.</p>
+            <p><b>Why didn&apos;t I win with 100,000 tokens?</b> The draw is weighted by holdings, so small holders win less often. Over many draws, cards go out in proportion to holdings.</p>
             <p><b>Is this financial advice?</b> No. Memecoins are extremely risky. Only use money you can lose.</p>
           </section>
         </article>

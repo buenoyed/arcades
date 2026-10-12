@@ -3,10 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Copy } from "@/components/copy";
 import { creatorBalances } from "@/lib/claim";
-import { creatorName, creatorPath, formatSol, formatUsd, timeAgo } from "@/lib/format";
+import { creatorName, creatorPath, formatSol, formatUsd, shortAddress, timeAgo } from "@/lib/format";
 import { marketTokens } from "@/lib/markets";
 import { providerMeta } from "@/lib/providers";
-import { getPending, getToken } from "@/lib/store";
+import { MIN_HOLDING_TOKENS } from "@/lib/env";
+import { solPriceUsd } from "@/lib/solana";
+import { rewardsAddress } from "@/lib/split";
+import { getPending, getPool, getToken, listRewards } from "@/lib/store";
 import { ProviderLogo } from "@/components/logo";
 
 export const dynamic = "force-dynamic";
@@ -46,10 +49,17 @@ export default async function CoinPage({ params, searchParams }: Props) {
     notFound();
   }
 
-  const [[token], fees] = await Promise.all([marketTokens([record]), creatorBalances(record.creatorWallet).catch(() => null)]);
+  const [[token], fees, solUsd] = await Promise.all([
+    marketTokens([record]),
+    creatorBalances(record.creatorWallet, record.split ? [record.mint] : []).catch(() => null),
+    solPriceUsd().catch(() => 0),
+  ]);
   const creator = token.creator;
   const meta = creator ? providerMeta(creator.provider) : null;
-  const pending = fees ? fees.curveLamports + fees.ammLamports + fees.walletLamports : null;
+  const pending = fees ? fees.curveLamports + fees.ammLamports + fees.walletLamports + fees.pendingSplitLamports : null;
+  const pool = getPool(record.mint);
+  const poolUsd = (Number(pool?.lamports ?? 0) / 1e9) * solUsd;
+  const winners = listRewards().filter((reward) => reward.mint === record.mint).slice(0, 5);
 
   return (
     <section className="section">
@@ -122,7 +132,7 @@ export default async function CoinPage({ params, searchParams }: Props) {
                 <div className="kv"><span>Launched by</span><Copy value={token.launcher} /></div>
               </div>
               <p className="hint" style={{ margin: 0 }}>
-                pump.fun pays this coin's creator fees into a wallet made only for {creatorName(creator)}. Nobody else can
+                Half of this coin&apos;s creator fees go to a wallet made only for {creatorName(creator)}. Nobody else can
                 withdraw them, the launcher included.
               </p>
               {creator && (
@@ -131,6 +141,37 @@ export default async function CoinPage({ params, searchParams }: Props) {
                 </Link>
               )}
               {creator && <a className="link silk" href={creator.url} target="_blank" rel="noreferrer">View on {meta?.label} →</a>}
+            </div>
+
+            <div className="panel stack">
+              <span className="label" style={{ margin: 0 }}>Fee distribution</span>
+              {record.split ? (
+                <div>
+                  <div className="kv"><span>Fee config</span><Copy value={record.split.config} /></div>
+                  <div className="kv"><span>Status</span><span className="tag tag--ok">Locked</span></div>
+                  <div className="kv"><span>{creatorName(creator)} (dev)</span><span>50%</span></div>
+                  <div className="kv"><span>Holder Steam cards</span><span>50%</span></div>
+                  <div className="kv"><span>Rewards wallet</span><Copy value={rewardsAddress().toBase58()} /></div>
+                </div>
+              ) : (
+                <p className="dim" style={{ margin: 0, fontSize: ".85rem" }}>Setting up the 50/50 split. This takes a few minutes after launch.</p>
+              )}
+              <p className="hint" style={{ margin: 0 }}>
+                The split is locked on pump.fun and can&apos;t be changed by anyone. Every 10 minutes the holder half buys
+                Steam gift cards, drawn among wallets holding {MIN_HOLDING_TOKENS.toLocaleString("en-US")}+ ${token.symbol}.
+              </p>
+            </div>
+
+            <div className="panel stack">
+              <span className="label" style={{ margin: 0 }}>Holder rewards</span>
+              <div className="kv"><span>Prize pool</span><span>{formatUsd(poolUsd)}</span></div>
+              {winners.map((reward) => (
+                <div key={reward.id} className="kv">
+                  <span>{shortAddress(reward.winner)} · {timeAgo(reward.createdAt)}</span>
+                  <span>{formatUsd(reward.valueUsd)}</span>
+                </div>
+              ))}
+              <Link href="/rewards" className="btn btn--ghost btn--block">See my prizes</Link>
             </div>
           </aside>
         </div>

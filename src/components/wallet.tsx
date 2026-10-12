@@ -15,6 +15,8 @@ type WalletState = {
   disconnect: () => Promise<void>;
   /** Signs a base64 transaction (possibly already partially signed) and broadcasts it. Returns the signature. */
   send: (base64: string) => Promise<string>;
+  /** Signs a UTF-8 message with the connected wallet. Returns the raw 64-byte signature. */
+  signMessage: (message: string) => Promise<Uint8Array>;
 };
 
 const WalletContext = createContext<WalletState>({
@@ -25,6 +27,9 @@ const WalletContext = createContext<WalletState>({
   connect: () => alert("Wallet connect isn't configured yet. Set NEXT_PUBLIC_REOWN_PROJECT_ID."),
   disconnect: async () => undefined,
   send: async () => {
+    throw new Error("Wallet connect isn't configured yet.");
+  },
+  signMessage: async () => {
     throw new Error("Wallet connect isn't configured yet.");
   },
 });
@@ -89,6 +94,14 @@ function ReownBridge({ children }: { children: ReactNode }) {
     [address, walletProvider],
   );
 
+  const signMessage = useCallback(
+    async (message: string) => {
+      if (!address || !walletProvider) throw new Error("Connect a Solana wallet first.");
+      return walletProvider.signMessage(new TextEncoder().encode(message));
+    },
+    [address, walletProvider],
+  );
+
   const label = account.embeddedWalletInfo?.user?.email ?? account.embeddedWalletInfo?.user?.username ?? null;
 
   const value = useMemo<WalletState>(
@@ -100,8 +113,9 @@ function ReownBridge({ children }: { children: ReactNode }) {
       connect: () => void open({ view: "Connect", namespace: "solana" }),
       disconnect: () => disconnect({ namespace: "solana" }),
       send,
+      signMessage,
     }),
-    [account.status, address, label, open, disconnect, send],
+    [account.status, address, label, open, disconnect, send, signMessage],
   );
 
   return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>;

@@ -20,7 +20,13 @@ type Account = {
     walletAddress: string;
     verified: boolean;
   };
-  balances: { curveLamports: number; ammLamports: number; walletLamports: number; claimableLamports: number } | null;
+  balances: {
+    curveLamports: number;
+    ammLamports: number;
+    walletLamports: number;
+    claimableLamports: number;
+    pendingSplitLamports: number;
+  } | null;
   coins: Array<{ mint: string; name: string; symbol: string; image: string | null }>;
   claimedLamports: number;
 };
@@ -137,7 +143,8 @@ export function ClaimDashboard({ linked, authError, provider }: { linked?: strin
                     <div>
                       <div className="kv"><span>Bonding-curve fees</span><span>{formatSol(account.balances.curveLamports)}</span></div>
                       <div className="kv"><span>PumpSwap fees (after graduation)</span><span>{formatSol(account.balances.ammLamports)}</span></div>
-                      <div className="kv"><span>Already in fee wallet</span><span>{formatSol(account.balances.walletLamports)}</span></div>
+                      <div className="kv"><span>In your fee wallet</span><span>{formatSol(account.balances.walletLamports)}</span></div>
+                      <div className="kv"><span>Arriving at the next payout (≤10 min)</span><span>{formatSol(account.balances.pendingSplitLamports)}</span></div>
                     </div>
                     <div>
                       <div className="kv"><span>Coins paying you</span><span>{account.coins.length}</span></div>
@@ -160,9 +167,9 @@ export function ClaimDashboard({ linked, authError, provider }: { linked?: strin
                   <button className="btn btn--sm btn--ghost" style={{ marginLeft: "auto" }} onClick={() => signOut(account)}>Sign out</button>
                 </div>
                 <p className="hint" style={{ margin: 0 }}>
-                  Claiming pulls fees from pump.fun and PumpSwap and pays them to your connected wallet in one
-                  transaction. Your wallet pays the network fee. The first claim also leaves about 0.00089 SOL in the fee
-                  wallet as Solana's rent reserve.
+                  You get 50% of every coin&apos;s creator fees. They land in your fee wallet every 10 minutes and stay there
+                  until you claim. Claiming pays everything to your connected wallet in one transaction; your wallet pays
+                  the network fee. About 0.00089 SOL always stays in the fee wallet as Solana&apos;s rent reserve.
                 </p>
               </div>
             );

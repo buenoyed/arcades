@@ -33,6 +33,10 @@ export type TokenRecord = {
   telegram: string | null;
   website: string | null;
   createdAt: string;
+  /** Set once the coin's locked 50/50 pump.fun fee split is live. */
+  split?: { config: string; signature: string; at: string } | null;
+  /** The launch transaction already sent the split's setup cost to the creator wallet. */
+  splitPrefunded?: boolean;
 };
 
 export type PendingLaunch = Omit<TokenRecord, "signature" | "createdAt"> & {
@@ -50,14 +54,58 @@ export type ClaimRecord = {
   createdAt: string;
 };
 
+export type RewardPool = {
+  /** Lamports received for this coin's holders and not yet spent on a gift card. */
+  lamports: string;
+  totalLamports: string;
+  updatedAt: string;
+};
+
+export type RewardRecord = {
+  id: string;
+  mint: string;
+  symbol: string;
+  winner: string;
+  winnerBalance: string;
+  eligibleBalance: string;
+  eligibleHolders: number;
+  seed: string;
+  product: string;
+  valueUsd: number;
+  invoiceId: string;
+  orderId: string | null;
+  priceLamports: string;
+  paymentSignature: string;
+  status: "pending" | "delivered" | "failed";
+  /** Encrypted JSON of { code, pin, link, instructions }. */
+  secret: string | null;
+  error: string | null;
+  createdAt: string;
+  deliveredAt: string | null;
+  revealedAt: string | null;
+};
+
+export type RewardsStatus = { lastRunAt: string | null; lastError: string | null };
+
 type Data = {
   creators: Record<string, CreatorRecord>;
   tokens: TokenRecord[];
   pending: Record<string, PendingLaunch>;
   claims: ClaimRecord[];
+  pools: Record<string, RewardPool>;
+  rewards: RewardRecord[];
+  rewardsStatus: RewardsStatus;
 };
 
-const EMPTY: Data = { creators: {}, tokens: [], pending: {}, claims: [] };
+const EMPTY: Data = {
+  creators: {},
+  tokens: [],
+  pending: {},
+  claims: [],
+  pools: {},
+  rewards: [],
+  rewardsStatus: { lastRunAt: null, lastError: null },
+};
 
 function dataPath() {
   return resolve(process.env.DATA_FILE || "data/arcades.json");
@@ -186,4 +234,68 @@ export function addClaim(input: Omit<ClaimRecord, "id" | "createdAt">) {
 
 export function claimsForCreator(key: string) {
   return load().claims.filter((item) => item.creatorKey === key);
+}
+
+export function updateToken(mint: string, patch: Partial<TokenRecord>) {
+  const token = load().tokens.find((item) => item.mint === mint);
+  if (!token) return null;
+  Object.assign(token, patch);
+  save();
+  return token;
+}
+
+export function getPool(mint: string) {
+  return load().pools[mint] ?? null;
+}
+
+export function listPools() {
+  return load().pools;
+}
+
+/** Adds (or, with a negative amount, removes) lamports from a coin's reward pool. */
+export function adjustPool(mint: string, lamports: bigint) {
+  const data = load();
+  const pool = data.pools[mint] ?? { lamports: "0", totalLamports: "0", updatedAt: "" };
+  const next = BigInt(pool.lamports) + lamports;
+  data.pools[mint] = {
+    lamports: (next < 0n ? 0n : next).toString(),
+    totalLamports: (BigInt(pool.totalLamports) + (lamports > 0n ? lamports : 0n)).toString(),
+    updatedAt: new Date().toISOString(),
+  };
+  save();
+  return data.pools[mint];
+}
+
+export function addReward(input: Omit<RewardRecord, "id" | "createdAt">) {
+  const data = load();
+  const record: RewardRecord = { ...input, id: randomUUID(), createdAt: new Date().toISOString() };
+  data.rewards.unshift(record);
+  save();
+  return record;
+}
+
+export function updateReward(id: string, patch: Partial<RewardRecord>) {
+  const reward = load().rewards.find((item) => item.id === id);
+  if (!reward) return null;
+  Object.assign(reward, patch);
+  save();
+  return reward;
+}
+
+export function listRewards() {
+  return load().rewards;
+}
+
+export function rewardsForWallet(wallet: string) {
+  return load().rewards.filter((item) => item.winner === wallet);
+}
+
+export function rewardsStatus() {
+  return load().rewardsStatus;
+}
+
+export function setRewardsStatus(patch: Partial<RewardsStatus>) {
+  const data = load();
+  data.rewardsStatus = { ...data.rewardsStatus, ...patch };
+  save();
 }

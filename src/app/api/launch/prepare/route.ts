@@ -91,6 +91,7 @@ export async function POST(request: Request) {
       twitter: input.twitter,
       telegram: input.telegram,
       website: input.website,
+      splitPrefunded: true,
       expiresAt: Date.now() + 15 * 60_000,
     });
 

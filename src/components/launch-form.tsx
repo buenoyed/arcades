@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { IdentityPicker, type PickedIdentity } from "@/components/identity-picker";
 import { useWallet } from "@/components/wallet";
 import { providerMeta } from "@/lib/providers";
-import { CREATOR_LAUNCH_FEE_SOL } from "@/lib/env";
+import { CREATOR_LAUNCH_FEE_SOL, MIN_HOLDING_TOKENS } from "@/lib/env";
 import { ProviderLogo } from "@/components/logo";
 
 type Stage = "idle" | "upload" | "sign" | "buy" | "confirm" | "done";
@@ -79,10 +79,11 @@ export function LaunchForm() {
       setStage("sign");
       const [createTx, ...followUps] = prepared.transactions;
       const signature = await wallet.send(createTx);
+      const followUpSignatures: string[] = [];
       for (const tx of followUps) {
         setStage("buy");
         try {
-          await wallet.send(tx);
+          followUpSignatures.push(await wallet.send(tx));
         } catch {
           setError("Your coin launched, but the dev buy didn't go through. You can buy it on pump.fun.");
         }
@@ -92,7 +93,7 @@ export function LaunchForm() {
       const confirm = await fetch("/api/launch/confirm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mint: prepared.mint, signature }),
+        body: JSON.stringify({ mint: prepared.mint, signature, followUps: followUpSignatures }),
       });
       const confirmed = (await confirm.json()) as { ok?: boolean; error?: string };
       setStage("done");
@@ -237,6 +238,10 @@ export function LaunchForm() {
               <span>Launch fee (to the creator)</span>
               <span>{CREATOR_LAUNCH_FEE_SOL} SOL</span>
             </div>
+            <div className="kv">
+              <span>Fee split (locked)</span>
+              <span>50% creator · 50% holder Steam cards</span>
+            </div>
           </div>
           {meta && <p className="hint" style={{ margin: 0 }}>{meta.proof}</p>}
           {error && <div className="notice notice--err">{error}</div>}
@@ -249,9 +254,10 @@ export function LaunchForm() {
             {wallet.address ? "Launch coin" : "Connect wallet to launch"}
           </button>
           <p className="hint" style={{ margin: 0 }}>
-            You pay pump.fun's network costs (about 0.02 SOL), a {CREATOR_LAUNCH_FEE_SOL} SOL launch fee that goes straight
-            to the creator's fee wallet, and any dev buy. You never get the creator fees: only the verified{" "}
-            {meta?.label ?? "creator"} account can claim them.
+            You pay pump.fun&apos;s network costs (about 0.02 SOL), a {CREATOR_LAUNCH_FEE_SOL} SOL launch fee that goes
+            straight to the creator&apos;s fee wallet, about 0.006 SOL to set up the fee split, and any dev buy. You never
+            get the creator fees: half go to the verified {meta?.label ?? "creator"} account, half buy Steam gift cards
+            for holders of {MIN_HOLDING_TOKENS.toLocaleString("en-US")}+ tokens.
           </p>
         </div>
       </aside>

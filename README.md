@@ -54,6 +54,8 @@ If a platform isn't configured, its button shows "isn't configured yet" and noth
   ```
   Then set `LAUNCH_LOOKUP_TABLE=<printed address>`.
 - **Launch fee.** Every launch sends 0.01 SOL (`CREATOR_LAUNCH_FEE_SOL` in `src/lib/env.ts`) to the creator's fee wallet, claimable with their trading fees.
+- **Holder rewards.** Set `BITREFILL_API_KEY` (Bitrefill → Account → Developers) and optionally `BITREFILL_PRODUCT` (default `steam-usa`). Without the key, the holder half of fees still collects per coin and nothing is bought. Set `REWARDS_WORKER=off` to pause the worker.
+  The rewards wallet (vault key `platform:rewards`, address shown on every coin page) pays network fees for payouts and gift cards. To move coins launched before the split existed, send it about 0.007 SOL per coin.
 
 ## 4. Deploying
 
@@ -65,6 +67,7 @@ If a platform isn't configured, its button shows "isn't configured yet" and noth
 ## How it works
 
 1. **Launch:** the server looks up the target (for example `steam:413150`) through official APIs and creates its fee wallet once. It uploads the metadata and builds pump.fun `create_v2` with `creator = fee wallet`. The launcher's wallet signs and pays.
-2. **Fees:** pump.fun pays creator fees into the fee wallet's vaults, on both the bonding curve and PumpSwap.
-3. **Claim:** the dev signs in through the official platform login. The server builds one transaction that collects from both vaults and pays the dev's wallet, then co-signs it with the fee wallet. The dev's wallet signs and pays the network fee.
-4. **Escape hatches:** send the balance to any address, or export the fee wallet's private key.
+2. **Fees:** right after launch the server creates a pump.fun fee-sharing config for the coin. It splits fees 50% to the fee wallet and 50% to the rewards wallet, and the first update locks it for good.
+3. **Rewards worker** (every 10 min, `src/lib/rewards.ts`): pays out each split, adds the rewards half to that coin's pool, and buys a Steam card on Bitrefill once the pool covers one. It then draws a winner from holders of at least 100,000 tokens, weighted by balance. Winners sign a message on `/rewards` to see the code.
+4. **Claim:** the dev signs in through the official platform login. The server builds one transaction that collects from both vaults and pays the dev's wallet, then co-signs it with the fee wallet. The dev's wallet signs and pays the network fee.
+5. **Escape hatches:** send the balance to any address, or export the fee wallet's private key.
