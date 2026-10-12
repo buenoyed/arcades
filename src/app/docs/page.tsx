@@ -1,111 +1,170 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PROVIDERS } from "@/lib/providers";
+import { DocsNav, type DocGroup } from "@/components/docs-nav";
 import { ProviderLogo } from "@/components/logo";
 import { CREATOR_LAUNCH_FEE_SOL } from "@/lib/env";
+import { PROVIDERS } from "@/lib/providers";
 
 export const metadata: Metadata = { title: "Docs" };
 
-const SECTIONS = [
-  ["what", "What is ARCADES"],
-  ["launch", "Launching a coin"],
-  ["fees", "Where the fees go"],
-  ["platforms", "Who can receive fees"],
-  ["claim", "Claiming as a dev"],
-  ["security", "Security"],
-  ["faq", "FAQ"],
-  ["terms", "Terms"],
-] as const;
+const GROUPS: DocGroup[] = [
+  { title: "Start", items: [["overview", "Overview"], ["start", "Getting started"]] },
+  { title: "Launching", items: [["launch", "Launching a coin"], ["fees", "Fees"], ["platforms", "Platforms"]] },
+  { title: "Creators", items: [["claim", "Claiming"], ["wallet", "Your fee wallet"]] },
+  { title: "More", items: [["security", "Security"], ["faq", "FAQ"], ["terms", "Terms"]] },
+];
 
 export default function DocsPage() {
   return (
     <section className="section">
       <div className="wrap docs">
-        <nav aria-label="Docs">
-          {SECTIONS.map(([id, label]) => (
-            <a key={id} href={`#${id}`}>{label}</a>
-          ))}
-        </nav>
-        <article className="prose">
-          <h1 id="what">ARCADES docs</h1>
-          <p>
-            ARCADES is a pump.fun launchpad for games. Anyone can launch a coin for a Steam game, an itch.io dev, a
-            Roblox creator, a GitHub game project, an X account, a Twitch streamer or a YouTube channel. The coin trades
-            on pump.fun like any other, and its creator fees fund the person or studio it was launched for.
-          </p>
+        <DocsNav groups={GROUPS} />
+        <article className="prose docs__body">
+          <section id="overview">
+            <h1>Overview</h1>
+            <p>
+              ARCADES is a pump.fun launchpad for games. You launch a coin for a real Steam game, Steam account, itch.io dev,
+              Roblox creator, GitHub project, X account, Twitch streamer or YouTube channel. Fees from that coin go to a
+              wallet made for that account, not a random address copied from a bio.
+            </p>
+            <div className="facts">
+              <h4>Key facts</h4>
+              <ul>
+                <li>You launch here. The coin, bonding curve and trading run on pump.fun.</li>
+                <li>Each creator account gets one dedicated Solana wallet for its fees.</li>
+                <li>The creator proves the account is theirs with that platform&apos;s official login, then claims.</li>
+              </ul>
+            </div>
+            <h3>How the pieces fit</h3>
+            <p>
+              A launcher picks a name, image and a creator. ARCADES attaches a wallet to that account and sets it as the
+              coin&apos;s creator on pump.fun. People trade. When fees build up, the creator signs in with the same account
+              and claims. The SOL lands in a wallet they choose.
+            </p>
+            <h3>Who this is for</h3>
+            <p>
+              Fans who want to back a game or dev publicly. Devs and creators who want funding without handing a stranger a
+              wallet address. Traders who want to see who a coin is for before they buy.
+            </p>
+          </section>
 
-          <h2 id="launch">Launching a coin</h2>
-          <ol>
-            <li>Connect a Solana wallet (Phantom, Solflare, Backpack) or sign in with email, Google, X or Discord to get one.</li>
-            <li>Pick the platform and search for the game, dev or channel. We look it up through that platform's official API.</li>
-            <li>Add a name, ticker, image and optional dev buy.</li>
-            <li>Approve one transaction. It creates the coin on pump.fun with the creator's dedicated fee wallet set as the coin's creator.</li>
-          </ol>
-          <p>
-            You pay pump.fun's account rent (about 0.02 SOL), a {CREATOR_LAUNCH_FEE_SOL} SOL launch fee and whatever you
-            choose to dev-buy. The launch fee goes straight to the creator's fee wallet, so they can claim it along with
-            their trading fees. Your coin shows up on pump.fun, DexScreener and every Solana terminal right away.
-          </p>
+          <section id="start">
+            <h2>Getting started</h2>
+            <ol>
+              <li>Connect a Solana wallet (Phantom, Solflare, Backpack and more), or sign in with email, Google, X, Discord, GitHub or Apple to get one.</li>
+              <li>Go to <Link className="link" href="/launch">Launch</Link> and pick a platform.</li>
+              <li>Search for the game, dev or channel. We look it up through that platform&apos;s official API.</li>
+              <li>Add a name, ticker and image, then approve the transaction.</li>
+            </ol>
+          </section>
 
-          <h2 id="fees">Where the fees go</h2>
-          <p>
-            pump.fun pays a creator fee on every trade to the wallet set as the coin's creator, both on the bonding
-            curve and on PumpSwap after graduation. ARCADES makes one wallet per creator identity, for example{" "}
-            <code>steam:1145360</code> or <code>itch:somedev</code>, and uses it as the creator of every coin launched
-            for them. The launcher never controls it.
-          </p>
-          <p>
-            Fees build up in pump.fun's creator vaults until the verified dev claims. If several coins are launched for
-            the same game, they all pay into the same wallet and one claim collects everything.
-          </p>
+          <section id="launch">
+            <h2>Launching a coin</h2>
+            <p>
+              One transaction creates the coin on pump.fun with the creator&apos;s dedicated fee wallet set as its creator. An
+              optional dev buy lets you be the first buyer. Your coin shows up on pump.fun, DexScreener and every Solana
+              terminal right away.
+            </p>
+            <p>
+              Anyone can launch a coin for any public account, like on pump.fun. That doesn&apos;t mean the creator endorses
+              it, and the launcher can never take its fees.
+            </p>
+          </section>
 
-          <h2 id="platforms">Who can receive fees</h2>
-          <table>
-            <thead>
-              <tr><th>Platform</th><th>Who</th><th>How they prove it</th></tr>
-            </thead>
-            <tbody>
-              {PROVIDERS.map((item) => (
-                <tr key={item.id}><td><span className="row" style={{ gap: ".45rem", flexWrap: "nowrap" }}><ProviderLogo id={item.id} size={16} /> {item.label}</span></td><td>{item.kind}</td><td>{item.proof}</td></tr>
-              ))}
-            </tbody>
-          </table>
+          <section id="fees">
+            <h2>Fees</h2>
+            <h3>What a launch costs</h3>
+            <table>
+              <tbody>
+                <tr><td>pump.fun network and account costs</td><td>about 0.02 SOL</td></tr>
+                <tr><td>Launch fee, paid to the creator&apos;s fee wallet</td><td>{CREATOR_LAUNCH_FEE_SOL} SOL</td></tr>
+                <tr><td>Dev buy</td><td>optional, your choice</td></tr>
+              </tbody>
+            </table>
+            <h3>Where trading fees go</h3>
+            <p>
+              pump.fun pays a creator fee on every trade to the coin&apos;s creator wallet, on the bonding curve and on PumpSwap
+              after graduation. On ARCADES that wallet belongs to the creator account, for example{" "}
+              <code>steam:1145360</code> or <code>itch:somedev</code>.
+            </p>
+            <p>
+              Every coin launched for the same account pays into the same wallet, and one claim collects everything. ARCADES
+              takes no cut of creator fees.
+            </p>
+          </section>
 
-          <h2 id="claim">Claiming as a dev</h2>
-          <ol>
-            <li>Go to <Link className="link" href="/claim">Claim</Link> and sign in with the account the coin was launched for.</li>
-            <li>Connect any Solana wallet. That's where the money goes.</li>
-            <li>
-              Press Claim. One transaction pulls your fees from pump.fun and PumpSwap and pays them to your wallet. The
-              server co-signs only the transaction it built, so the payout can't be redirected.
-            </li>
-          </ol>
-          <p>
-            You can also export the fee wallet's private key and import it into any wallet. The first claim leaves
-            Solana's rent minimum (about 0.00089 SOL) in the fee wallet so it stays open.
-          </p>
+          <section id="platforms">
+            <h2>Platforms</h2>
+            <table>
+              <thead>
+                <tr><th>Platform</th><th>Who</th><th>How they prove it</th></tr>
+              </thead>
+              <tbody>
+                {PROVIDERS.map((item) => (
+                  <tr key={item.id}>
+                    <td><span className="row" style={{ gap: ".45rem", flexWrap: "nowrap" }}><ProviderLogo id={item.id} size={16} /> {item.label}</span></td>
+                    <td>{item.kind}</td>
+                    <td>{item.proof}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <h3>Steam game or Steam account?</h3>
+            <p>
+              Pick <b>Steam game</b> to back a game on the Steam store. Steam&apos;s login only proves a personal account, not
+              who publishes a game, so the publisher proves it with a Steamworks publisher key. Pick <b>Steam account</b> to
+              back a person by their Steam profile. They claim with the normal Sign in through Steam.
+            </p>
+          </section>
 
-          <h2 id="security">Security</h2>
-          <ul>
-            <li>Each fee wallet key is encrypted with AES-256-GCM, using a server key that never leaves the server.</li>
-            <li>Claiming, withdrawing and exporting need a fresh sign-in through the platform's official login.</li>
-            <li>Steam publisher keys go straight to Steam's partner API and are never stored or logged.</li>
-            <li>Launch and claim transactions are built server-side and signed by your own wallet. ARCADES never sees your wallet's keys.</li>
-          </ul>
+          <section id="claim">
+            <h2>Claiming</h2>
+            <ol>
+              <li>Go to <Link className="link" href="/claim">Claim</Link> and sign in with the account the coin was launched for.</li>
+              <li>Connect any Solana wallet. That&apos;s where the money goes.</li>
+              <li>Press Claim. One transaction collects your fees from pump.fun and PumpSwap, plus any launch fees, and pays them to your wallet.</li>
+            </ol>
+            <p>The server co-signs only the transaction it built, so the payout can&apos;t be redirected.</p>
+          </section>
 
-          <h2 id="faq">FAQ</h2>
-          <p><b>Can I launch a coin for a game I don't own?</b> Yes, as on pump.fun. You just can't take its fees. They wait for the real dev.</p>
-          <p><b>What if the dev never claims?</b> The fees stay in pump.fun's vault for that wallet. No one else can withdraw them.</p>
-          <p><b>Does ARCADES take a cut?</b> No cut of creator fees. pump.fun's normal protocol fees apply to trades.</p>
-          <p><b>Is this financial advice?</b> No. Memecoins are extremely risky. Only use money you can lose.</p>
+          <section id="wallet">
+            <h2>Your fee wallet</h2>
+            <p>
+              Each creator account has exactly one fee wallet. You never need to fund it. You can also export its private key
+              after signing in and import it into any Solana wallet.
+            </p>
+            <p>
+              Each claim leaves Solana&apos;s rent minimum (about 0.00089 SOL) in the fee wallet so it stays open.
+            </p>
+          </section>
 
-          <h2 id="terms">Terms</h2>
-          <p>
-            ARCADES is software that builds pump.fun transactions. It isn't affiliated with pump.fun, Valve, itch.io,
-            Roblox, GitHub, X, Twitch or Google. Coins aren't endorsed by the games or creators they're launched for
-            unless the creator says so. You're responsible for what you launch and trade. Don't impersonate anyone or
-            mislead buyers.
-          </p>
+          <section id="security">
+            <h2>Security</h2>
+            <ul>
+              <li>Each fee wallet key is encrypted with AES-256-GCM, using a server key that never leaves the server.</li>
+              <li>Claiming, withdrawing and exporting need a fresh sign-in through the platform&apos;s official login.</li>
+              <li>Steam publisher keys go straight to Steam&apos;s partner API and are never stored or logged.</li>
+              <li>Launch and claim transactions are signed by your own wallet. ARCADES never sees your wallet&apos;s keys.</li>
+            </ul>
+          </section>
+
+          <section id="faq">
+            <h2>FAQ</h2>
+            <p><b>Can I launch a coin for a game I don&apos;t own?</b> Yes, as on pump.fun. You just can&apos;t take its fees. They wait for the real dev.</p>
+            <p><b>What if the dev never claims?</b> The fees stay in that account&apos;s wallet and pump.fun vaults. No one else can withdraw them.</p>
+            <p><b>Does ARCADES take a cut?</b> No. pump.fun&apos;s normal protocol fees apply to trades.</p>
+            <p><b>Is this financial advice?</b> No. Memecoins are extremely risky. Only use money you can lose.</p>
+          </section>
+
+          <section id="terms">
+            <h2>Terms</h2>
+            <p>
+              ARCADES is software that builds pump.fun transactions. It isn&apos;t affiliated with pump.fun, Valve, itch.io,
+              Roblox, GitHub, X, Twitch or Google. Coins aren&apos;t endorsed by the games or creators they&apos;re launched for
+              unless the creator says so. You&apos;re responsible for what you launch and trade. Don&apos;t impersonate anyone or
+              mislead buyers.
+            </p>
+          </section>
         </article>
       </div>
     </section>

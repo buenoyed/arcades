@@ -1,11 +1,19 @@
 export const PROVIDERS = [
   {
     id: "steam",
-    label: "Steam",
+    label: "Steam game",
     kind: "Game",
     placeholder: "Game name, app ID or store URL",
     blurb: "Back a Steam game. Fees go to whoever publishes it on Steamworks.",
     proof: "The publisher pastes a Steamworks Web API publisher key once. Steam's official partner API confirms the key owns the app. The key is never stored.",
+  },
+  {
+    id: "steamuser",
+    label: "Steam account",
+    kind: "Player / creator",
+    placeholder: "Steam profile URL, custom ID or SteamID64",
+    blurb: "Back a person by their Steam profile.",
+    proof: "The owner signs in through Steam's official login.",
   },
   {
     id: "itch",

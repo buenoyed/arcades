@@ -185,7 +185,13 @@ export function ClaimDashboard({ linked, authError, provider }: { linked?: strin
               <h3 className="row" style={{ gap: ".55rem" }}><ProviderLogo id={item.id} size={22} /> {item.label}</h3>
               <p>{item.proof}</p>
               <a className="btn btn--sm" href={item.id === "steam" ? "/claim/steam" : `/api/auth/${item.id}?next=/claim`}>
-                {connectedProviders.has(item.id) ? "Add another" : item.id === "steam" ? "Verify a game" : `Sign in with ${item.label}`}
+                {connectedProviders.has(item.id)
+                  ? "Add another"
+                  : item.id === "steam"
+                    ? "Verify a game"
+                    : item.id === "steamuser"
+                      ? "Sign in through Steam"
+                      : `Sign in with ${item.label}`}
               </a>
             </div>
           ))}

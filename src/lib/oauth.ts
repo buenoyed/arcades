@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "crypto";
 import { cookies } from "next/headers";
 import { appUrl } from "@/lib/env";
-import { ensureCreator, youtubeIdentity, type ResolvedIdentity } from "@/lib/identities";
+import { ensureCreator, steamUser, youtubeIdentity, type ResolvedIdentity } from "@/lib/identities";
 import { creatorKey, type ProviderId } from "@/lib/providers";
 import { addSessionIdentity } from "@/lib/session";
 
@@ -224,6 +224,55 @@ export async function exchangeCode(provider: ProviderId, code: string, verifier:
   const token = (await res.json()) as { access_token?: string; error?: string };
   if (!token.access_token) throw new Error(token.error || `${provider} token exchange failed`);
   return config.profile(token.access_token);
+}
+
+// ---------- Sign in through Steam (OpenID 2.0) ----------
+
+const STEAM_OPENID = "https://steamcommunity.com/openid/login";
+const OPENID_NS = "http://specs.openid.net/auth/2.0";
+
+export async function buildSteamLoginUrl(next: string | null) {
+  const state = await setOAuthState("steamuser", next);
+  const url = new URL(STEAM_OPENID);
+  url.searchParams.set("openid.ns", OPENID_NS);
+  url.searchParams.set("openid.mode", "checkid_setup");
+  url.searchParams.set("openid.return_to", `${callbackUrl("steamuser")}?state=${state}`);
+  url.searchParams.set("openid.realm", appUrl());
+  url.searchParams.set("openid.identity", `${OPENID_NS}/identifier_select`);
+  url.searchParams.set("openid.claimed_id", `${OPENID_NS}/identifier_select`);
+  return url;
+}
+
+/** Asks Steam to confirm the signed assertion, then returns the signed-in account's public profile. */
+export async function verifySteamLogin(params: URLSearchParams) {
+  if (params.get("openid.mode") !== "id_res" || params.get("openid.op_endpoint") !== STEAM_OPENID) return null;
+  if (!params.get("openid.return_to")?.startsWith(`${callbackUrl("steamuser")}?`)) return null;
+  const steamId = params.get("openid.claimed_id")?.match(/^https:\/\/steamcommunity\.com\/openid\/id\/(7656119\d{10})$/)?.[1];
+  if (!steamId) return null;
+
+  const body = new URLSearchParams();
+  for (const [key, value] of params) if (key.startsWith("openid.")) body.set(key, value);
+  body.set("openid.mode", "check_authentication");
+  const res = await fetch(STEAM_OPENID, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body,
+    cache: "no-store",
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!/is_valid\s*:\s*true/.test(await res.text())) return null;
+
+  return (
+    (await steamUser(steamId)) ?? {
+      provider: "steamuser" as const,
+      providerId: steamId,
+      handle: steamId,
+      displayName: null,
+      avatar: null,
+      url: `https://steamcommunity.com/profiles/${steamId}`,
+      subtitle: `SteamID ${steamId}`,
+    }
+  );
 }
 
 /** Marks identities as verified, makes sure each has its fee wallet, and adds them to the session. */

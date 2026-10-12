@@ -6,6 +6,7 @@ import { IdentityPicker, type PickedIdentity } from "@/components/identity-picke
 import { useWallet } from "@/components/wallet";
 import { providerMeta } from "@/lib/providers";
 import { CREATOR_LAUNCH_FEE_SOL } from "@/lib/env";
+import { ProviderLogo } from "@/components/logo";
 
 type Stage = "idle" | "upload" | "sign" | "buy" | "confirm" | "done";
 
@@ -207,7 +208,14 @@ export function LaunchForm() {
           <div>
             <div className="kv">
               <span>Creator fees go to</span>
-              <span style={{ textAlign: "right" }}>{identity ? identity.displayName || identity.handle : "—"}</span>
+              {identity ? (
+                <span className="kv__who">
+                  {identity.avatar ? <img src={identity.avatar} alt="" /> : <ProviderLogo id={identity.provider} size={16} />}
+                  <span>{identity.displayName || identity.handle}</span>
+                </span>
+              ) : (
+                <span>—</span>
+              )}
             </div>
             <div className="kv">
               <span>Platform</span>
@@ -215,7 +223,7 @@ export function LaunchForm() {
             </div>
             <div className="kv">
               <span>Claim with</span>
-              <span style={{ textAlign: "right" }}>{meta ? (identity?.provider === "steam" ? "Steamworks key" : `${meta.label} login`) : "—"}</span>
+              <span style={{ textAlign: "right" }}>{meta ? (identity?.provider === "steam" ? "Steamworks key" : identity?.provider === "steamuser" ? "Steam login" : `${meta.label} login`) : "—"}</span>
             </div>
             <div className="kv">
               <span>Network</span>

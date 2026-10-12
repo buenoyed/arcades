@@ -6,5 +6,8 @@ export function rpcUrl() {
   return process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
 }
 
+/** The $ARCADES token's contract address, shown site-wide once set. */
+export const TOKEN_CA = process.env.NEXT_PUBLIC_TOKEN_CA || "";
+
 /** Paid by the launcher straight into the creator's fee wallet, claimable with the trading fees. */
 export const CREATOR_LAUNCH_FEE_SOL = 0.01;

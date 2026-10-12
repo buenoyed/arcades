@@ -12,7 +12,7 @@ export type ResolvedIdentity = {
   subtitle: string | null;
 };
 
-const UA = "ARCADES/1.0 (+https://arcades.fun)";
+const UA = "ARCADES/1.0 (+https://usearcades.fun)";
 const cache = new Map<string, { value: ResolvedIdentity[]; expiresAt: number }>();
 const TTL = 5 * 60_000;
 
@@ -34,6 +34,10 @@ export function normalizeQuery(provider: ProviderId, value: string) {
     case "steam": {
       const app = noScheme.match(/store\.steampowered\.com\/app\/(\d+)/i);
       return app?.[1] ?? raw;
+    }
+    case "steamuser": {
+      const profile = noScheme.match(/steamcommunity\.com\/(?:id|profiles)\/([^/?#]+)/i);
+      return profile?.[1] ?? raw;
     }
     case "itch": {
       const sub = noScheme.match(/^([a-z0-9_-]+)\.itch\.io/i);
@@ -119,6 +123,46 @@ async function searchSteam(query: string): Promise<ResolvedIdentity[]> {
       url: `https://store.steampowered.com/app/${item.id}`,
       subtitle: `Steam app ${item.id}`,
     }));
+}
+
+// ---------- Steam accounts ----------
+
+const STEAM_ID64 = /^7656119\d{10}$/;
+
+function xmlField(xml: string, tag: string) {
+  const match = xml.match(new RegExp(`<${tag}>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?</${tag}>`));
+  return match?.[1]?.trim() || null;
+}
+
+/** Looks up a public Steam profile by SteamID64 or custom URL name (no API key needed). */
+export async function steamUser(query: string): Promise<ResolvedIdentity | null> {
+  const path = STEAM_ID64.test(query) ? `profiles/${query}` : /^[A-Za-z0-9_-]{2,32}$/.test(query) ? `id/${query}` : null;
+  if (!path) return null;
+  const res = await fetch(`https://steamcommunity.com/${path}/?xml=1`, {
+    headers: { "User-Agent": UA },
+    cache: "no-store",
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) return null;
+  const xml = await res.text();
+  const id = xmlField(xml, "steamID64");
+  if (!id || !STEAM_ID64.test(id)) return null;
+  const name = xmlField(xml, "steamID");
+  const custom = xmlField(xml, "customURL") || (STEAM_ID64.test(query) ? null : query);
+  return {
+    provider: "steamuser",
+    providerId: id,
+    handle: custom || id,
+    displayName: name,
+    avatar: xmlField(xml, "avatarFull") || xmlField(xml, "avatarMedium"),
+    url: `https://steamcommunity.com/profiles/${id}`,
+    subtitle: custom ? `steamcommunity.com/id/${custom}` : `SteamID ${id}`,
+  };
+}
+
+async function searchSteamUser(query: string): Promise<ResolvedIdentity[]> {
+  const user = await steamUser(query);
+  return user ? [user] : [];
 }
 
 // ---------- itch.io ----------
@@ -344,6 +388,7 @@ async function searchYoutube(query: string): Promise<ResolvedIdentity[]> {
 
 const SEARCHERS: Record<ProviderId, (query: string) => Promise<ResolvedIdentity[]>> = {
   steam: searchSteam,
+  steamuser: searchSteamUser,
   itch: searchItch,
   roblox: searchRoblox,
   github: searchGithub,
@@ -366,6 +411,7 @@ export async function searchIdentities(provider: ProviderId, rawQuery: string) {
 /** Re-resolves an identity by its stable ID so clients can't spoof names or avatars. */
 export async function resolveExact(provider: ProviderId, providerId: string): Promise<ResolvedIdentity | null> {
   if (provider === "steam") return steamApp(providerId);
+  if (provider === "steamuser") return steamUser(providerId);
   if (provider === "roblox") return robloxUser(providerId);
   if (provider === "itch") return (await searchItch(providerId))[0] ?? null;
   const known = getCreator(creatorKey(provider, providerId));

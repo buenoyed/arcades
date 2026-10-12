@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { appUrl } from "@/lib/env";
-import { OAUTH, buildAuthorizeUrl, safeNext, setOAuthState } from "@/lib/oauth";
+import { OAUTH, buildAuthorizeUrl, buildSteamLoginUrl, safeNext, setOAuthState } from "@/lib/oauth";
 import { isProvider } from "@/lib/providers";
 
 export async function GET(request: Request, { params }: { params: Promise<{ provider: string }> }) {
@@ -26,6 +26,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ prov
 
   if (provider === "steam") {
     return NextResponse.redirect(`${appUrl()}/claim/steam`);
+  }
+
+  if (provider === "steamuser") {
+    return NextResponse.redirect(await buildSteamLoginUrl(next));
   }
 
   if (!OAUTH[provider]) return fail("unknown");

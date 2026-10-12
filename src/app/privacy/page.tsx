@@ -27,7 +27,7 @@ export default function PrivacyPage() {
           </ul>
           <h3>Information from sign-in providers</h3>
           <p>
-            When you sign in with GitHub, X, Twitch, Google (YouTube), Roblox or itch.io to prove you own an account, we
+            When you sign in with Steam, GitHub, X, Twitch, Google (YouTube), Roblox or itch.io to prove you own an account, we
             receive only basic public profile information from that provider:
           </p>
           <ul>
