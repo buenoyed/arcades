@@ -151,11 +151,14 @@ export default async function CoinPage({ params, searchParams }: Props) {
                   <div className="kv"><span>Status</span><span className="tag tag--ok">Locked</span></div>
                   <div className="kv"><span>{creatorName(creator)} (dev)</span><span>50%</span></div>
                   <div className="kv"><span>Holder Steam cards</span><span>50%</span></div>
-                  <div className="kv"><span>Rewards wallet</span><Copy value={rewardsAddress().toBase58()} /></div>
                 </div>
               ) : (
-                <p className="dim" style={{ margin: 0, fontSize: ".85rem" }}>Setting up the 50/50 split. This takes a few minutes after launch.</p>
+                <p className="dim" style={{ margin: 0, fontSize: ".85rem" }}>
+                  The 50/50 split isn&apos;t on yet. It switches on automatically a few minutes after launch, or as soon as
+                  this older coin is moved over.
+                </p>
               )}
+              <div className="kv"><span>Rewards wallet</span><Copy value={rewardsAddress().toBase58()} /></div>
               <p className="hint" style={{ margin: 0 }}>
                 The split is locked on pump.fun and can&apos;t be changed by anyone. Every 10 minutes the holder half buys
                 Steam gift cards, drawn among wallets holding {MIN_HOLDING_TOKENS.toLocaleString("en-US")}+ ${token.symbol}.
