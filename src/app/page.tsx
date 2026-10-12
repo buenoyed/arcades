@@ -184,7 +184,6 @@ export default async function Home() {
           <span>© ARCADES · BUILT ON PUMP.FUN</span>
           <span className="row" style={{ gap: "1.2rem" }}>
             <Link href="/docs">DOCS</Link>
-            <Link href="/docs#terms">TERMS</Link>
             <a href="https://sketchfab.com/3d-models/sony-psp-dca89d10ec304d0cab76837750df7761" target="_blank" rel="noreferrer">
               PSP MODEL: ILYA OSTROVSKY · CC BY 4.0
             </a>

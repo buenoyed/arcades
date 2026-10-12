@@ -11,7 +11,7 @@ const GROUPS: DocGroup[] = [
   { title: "Start", items: [["overview", "Overview"], ["start", "Getting started"]] },
   { title: "Launching", items: [["launch", "Launching a coin"], ["fees", "Fees"], ["platforms", "Platforms"]] },
   { title: "Creators", items: [["claim", "Claiming"], ["wallet", "Your fee wallet"]] },
-  { title: "More", items: [["security", "Security"], ["faq", "FAQ"], ["terms", "Terms"]] },
+  { title: "More", items: [["faq", "FAQ"]] },
 ];
 
 export default function DocsPage() {
@@ -138,32 +138,12 @@ export default function DocsPage() {
             </p>
           </section>
 
-          <section id="security">
-            <h2>Security</h2>
-            <ul>
-              <li>Each fee wallet key is encrypted with AES-256-GCM, using a server key that never leaves the server.</li>
-              <li>Claiming, withdrawing and exporting need a fresh sign-in through the platform&apos;s official login.</li>
-              <li>Steam publisher keys go straight to Steam&apos;s partner API and are never stored or logged.</li>
-              <li>Launch and claim transactions are signed by your own wallet. ARCADES never sees your wallet&apos;s keys.</li>
-            </ul>
-          </section>
-
           <section id="faq">
             <h2>FAQ</h2>
             <p><b>Can I launch a coin for a game I don&apos;t own?</b> Yes, as on pump.fun. You just can&apos;t take its fees. They wait for the real dev.</p>
             <p><b>What if the dev never claims?</b> The fees stay in that account&apos;s wallet and pump.fun vaults. No one else can withdraw them.</p>
             <p><b>Does ARCADES take a cut?</b> No. pump.fun&apos;s normal protocol fees apply to trades.</p>
             <p><b>Is this financial advice?</b> No. Memecoins are extremely risky. Only use money you can lose.</p>
-          </section>
-
-          <section id="terms">
-            <h2>Terms</h2>
-            <p>
-              ARCADES is software that builds pump.fun transactions. It isn&apos;t affiliated with pump.fun, Valve, itch.io,
-              Roblox, GitHub, X, Twitch or Google. Coins aren&apos;t endorsed by the games or creators they&apos;re launched for
-              unless the creator says so. You&apos;re responsible for what you launch and trade. Don&apos;t impersonate anyone or
-              mislead buyers.
-            </p>
           </section>
         </article>
       </div>

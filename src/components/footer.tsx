@@ -16,8 +16,6 @@ export function Footer() {
         </span>
         <span className="row" style={{ gap: "1.2rem" }}>
           <Link href="/docs">Docs</Link>
-          <Link href="/docs#security">Security</Link>
-          <Link href="/docs#terms">Terms</Link>
           <a href="https://pump.fun" target="_blank" rel="noreferrer">Built on pump.fun</a>
         </span>
       </div>
