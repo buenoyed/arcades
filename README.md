@@ -15,7 +15,7 @@ public/assets/   PSP model, intro clips, music, fonts, logo
 src/app/         pages + API routes
 src/components/  UI (intro/ = boot + 3D PSP scene, arcade.tsx = music that persists across pages)
 src/lib/         pump.fun launch/claim, identities, OAuth, wallet vault, store
-scripts/         create-lookup-table.ts
+scripts/         load-env.ts (for one-off tsx scripts)
 ```
 
 ## 1. Required (`.env`)
@@ -47,15 +47,11 @@ If a platform isn't configured, its button shows "isn't configured yet" and noth
 
 ## 3. Recommended
 
-- **One-transaction dev buys.** Without this, a launch with a dev buy needs two wallet approvals.
-  ```bash
-  npx tsx scripts/create-lookup-table.ts --dry                     # preview
-  ALT_AUTHORITY_SECRET=<base58 key of a wallet with ~0.02 SOL> npx tsx scripts/create-lookup-table.ts
-  ```
-  Then set `LAUNCH_LOOKUP_TABLE=<printed address>`.
+- **Rewards wallet funding (required once).** The launch and its locked fee split only fit in one transaction with an address lookup table. The worker creates the table itself, paid by the rewards wallet, once that wallet holds about 0.01 SOL that isn't owed to holders. Until then, `/api/launch/prepare` answers "Launches open in a few minutes".
 - **Launch fee.** Every launch sends 0.01 SOL (`CREATOR_LAUNCH_FEE_SOL` in `src/lib/env.ts`) to the creator's fee wallet, claimable with their trading fees.
 - **Holder rewards.** Set `BITREFILL_API_KEY` (Bitrefill → Account → Developers) and optionally `BITREFILL_PRODUCT` (default `steam-usa`). Without the key, the holder half of fees still collects per coin and nothing is bought. Set `REWARDS_WORKER=off` to pause the worker.
   The rewards wallet (vault key `platform:rewards`, address shown on every coin page) pays network fees for payouts and gift cards. To move coins launched before the split existed, send it about 0.007 SOL per coin.
+  Older coins can only move after the fact, so a few minutes of their fees still go 100% to the dev.
 
 ## 4. Deploying
 
@@ -66,8 +62,17 @@ If a platform isn't configured, its button shows "isn't configured yet" and noth
 
 ## How it works
 
-1. **Launch:** the server looks up the target (for example `steam:413150`) through official APIs and creates its fee wallet once. It uploads the metadata and builds pump.fun `create_v2` with `creator = fee wallet`. The launcher's wallet signs and pays.
-2. **Fees:** right after launch the server creates a pump.fun fee-sharing config for the coin. It splits fees 50% to the fee wallet and 50% to the rewards wallet, and the first update locks it for good.
-3. **Rewards worker** (every 10 min, `src/lib/rewards.ts`): pays out each split, adds the rewards half to that coin's pool, and buys a Steam card on Bitrefill once the pool covers one. It then draws a winner from holders of at least 100,000 tokens, weighted by balance. Winners sign a message on `/rewards` to see the code.
-4. **Claim:** the dev signs in through the official platform login. The server builds one transaction that collects from both vaults and pays the dev's wallet, then co-signs it with the fee wallet. The dev's wallet signs and pays the network fee.
-5. **Escape hatches:** send the balance to any address, or export the fee wallet's private key.
+1. **Launch:** the server looks up the target (for example `steam:413150`) through official APIs and creates its fee wallet once. It uploads the metadata and builds one transaction:
+   - pump.fun `create_v2` with `creator = fee wallet`;
+   - the launch fee;
+   - `create_fee_sharing_config`;
+   - `update_fee_shares` (50% fee wallet, 50% rewards wallet), which also locks the config.
+
+   The fee wallet co-signs it on the server, then the launcher's wallet signs and pays. The coin never trades without the split. A dev buy goes in the same transaction when it fits, otherwise right after.
+2. **Rewards worker** (every 10 min, `src/lib/rewards.ts`):
+   - Pays out each split.
+   - Shares the rewards half of each coin pro-rata between wallets holding at least 100,000 tokens. Each wallet counts with the smaller of its balances at this round and the previous one.
+   - Each wallet's share builds up as a balance. When the balance covers a Steam card (from about $5.60), the worker buys one on Bitrefill.
+   - Winners sign a message on `/rewards` to see the code.
+3. **Claim:** the dev signs in through the official platform login. The server builds one transaction that collects from both vaults and pays the dev's wallet, then co-signs it with the fee wallet. The dev's wallet signs and pays the network fee.
+4. **Escape hatches:** send the balance to any address, or export the fee wallet's private key.

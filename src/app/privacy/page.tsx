@@ -100,8 +100,8 @@ export default function PrivacyPage() {
           </p>
           <h3>Holder rewards</h3>
           <p>
-            To run the Steam gift card draws we read public token balances from the blockchain and publish each draw&apos;s
-            winning wallet address, prize value and random seed. Gift cards are bought from Bitrefill with SOL; we send
+            To share holder rewards we read public token balances from the blockchain, keep each wallet&apos;s reward
+            balance, and publish the wallet address and value of each gift card sent. Gift cards are bought from Bitrefill with SOL; we send
             Bitrefill only the order, never your identity. The gift card code is stored encrypted and shown only to the
             winning wallet after it signs a free message that proves ownership. That signature is checked once and not
             stored.

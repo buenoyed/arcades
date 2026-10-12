@@ -11,6 +11,6 @@ export const TOKEN_CA = process.env.NEXT_PUBLIC_TOKEN_CA || "";
 
 /** Paid by the launcher straight into the creator's fee wallet, claimable with the trading fees. */
 export const CREATOR_LAUNCH_FEE_SOL = 0.01;
-/** Smallest balance (whole tokens) that enters a coin's Steam gift card draws. */
+/** Smallest balance (whole tokens) that earns a share of a coin's holder rewards. */
 export const MIN_HOLDING_TOKENS = 100_000;
 export const REWARDS_ROUND_MINUTES = 10;

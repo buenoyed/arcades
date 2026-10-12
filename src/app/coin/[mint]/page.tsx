@@ -59,6 +59,7 @@ export default async function CoinPage({ params, searchParams }: Props) {
   const pending = fees ? fees.curveLamports + fees.ammLamports + fees.walletLamports + fees.pendingSplitLamports : null;
   const pool = getPool(record.mint);
   const poolUsd = (Number(pool?.lamports ?? 0) / 1e9) * solUsd;
+  const totalUsd = (Number(pool?.totalLamports ?? 0) / 1e9) * solUsd;
   const winners = listRewards().filter((reward) => reward.mint === record.mint).slice(0, 5);
 
   return (
@@ -154,27 +155,28 @@ export default async function CoinPage({ params, searchParams }: Props) {
                 </div>
               ) : (
                 <p className="dim" style={{ margin: 0, fontSize: ".85rem" }}>
-                  The 50/50 split isn&apos;t on yet. It switches on automatically a few minutes after launch, or as soon as
-                  this older coin is moved over.
+                  This coin was launched before the 50/50 split. It switches on as soon as the coin is moved over.
                 </p>
               )}
               <div className="kv"><span>Rewards wallet</span><Copy value={rewardsAddress().toBase58()} /></div>
               <p className="hint" style={{ margin: 0 }}>
-                The split is locked on pump.fun and can&apos;t be changed by anyone. Every 10 minutes the holder half buys
-                Steam gift cards, drawn among wallets holding {MIN_HOLDING_TOKENS.toLocaleString("en-US")}+ ${token.symbol}.
+                Set and locked in the launch transaction, so nobody can change it. Every 10 minutes the holder half is
+                shared by holdings between wallets with {MIN_HOLDING_TOKENS.toLocaleString("en-US")}+ ${token.symbol}, and
+                paid out as Steam gift cards.
               </p>
             </div>
 
             <div className="panel stack">
               <span className="label" style={{ margin: 0 }}>Holder rewards</span>
-              <div className="kv"><span>Prize pool</span><span>{formatUsd(poolUsd)}</span></div>
+              <div className="kv"><span>Waiting to be shared</span><span>{formatUsd(poolUsd)}</span></div>
+              <div className="kv"><span>Paid to holders ever</span><span>{formatUsd(totalUsd)}</span></div>
               {winners.map((reward) => (
                 <div key={reward.id} className="kv">
                   <span>{shortAddress(reward.winner)} · {timeAgo(reward.createdAt)}</span>
                   <span>{formatUsd(reward.valueUsd)}</span>
                 </div>
               ))}
-              <Link href="/rewards" className="btn btn--ghost btn--block">See my prizes</Link>
+              <Link href="/rewards" className="btn btn--ghost btn--block">See my balance</Link>
             </div>
           </aside>
         </div>

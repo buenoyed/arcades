@@ -61,15 +61,21 @@ export type RewardPool = {
   updatedAt: string;
 };
 
+/** A holder's pro-rata share of reward pools, waiting to become a gift card. */
+export type HolderCredit = {
+  lamports: string;
+  earnedLamports: string;
+  /** Lamports ever earned per coin. */
+  byMint: Record<string, string>;
+  updatedAt: string;
+};
+
 export type RewardRecord = {
   id: string;
+  /** The coin that earned this wallet the most toward the card. */
   mint: string;
   symbol: string;
   winner: string;
-  winnerBalance: string;
-  eligibleBalance: string;
-  eligibleHolders: number;
-  seed: string;
   product: string;
   valueUsd: number;
   invoiceId: string;
@@ -95,6 +101,8 @@ type Data = {
   pools: Record<string, RewardPool>;
   rewards: RewardRecord[];
   rewardsStatus: RewardsStatus;
+  credits: Record<string, HolderCredit>;
+  launchTable: string | null;
 };
 
 const EMPTY: Data = {
@@ -105,6 +113,8 @@ const EMPTY: Data = {
   pools: {},
   rewards: [],
   rewardsStatus: { lastRunAt: null, lastError: null },
+  credits: {},
+  launchTable: null,
 };
 
 function dataPath() {
@@ -297,5 +307,60 @@ export function rewardsStatus() {
 export function setRewardsStatus(patch: Partial<RewardsStatus>) {
   const data = load();
   data.rewardsStatus = { ...data.rewardsStatus, ...patch };
+  save();
+}
+
+export function getCredit(wallet: string) {
+  return load().credits[wallet] ?? null;
+}
+
+export function listCredits() {
+  return load().credits;
+}
+
+/** Moves lamports out of a coin's pool into holders' credits in one write. */
+export function creditHolders(mint: string, allocations: Array<{ owner: string; lamports: bigint }>) {
+  const data = load();
+  const now = new Date().toISOString();
+  let total = 0n;
+  for (const { owner, lamports } of allocations) {
+    if (lamports <= 0n) continue;
+    const credit = data.credits[owner] ?? { lamports: "0", earnedLamports: "0", byMint: {}, updatedAt: now };
+    credit.lamports = (BigInt(credit.lamports) + lamports).toString();
+    credit.earnedLamports = (BigInt(credit.earnedLamports) + lamports).toString();
+    credit.byMint[mint] = (BigInt(credit.byMint[mint] ?? "0") + lamports).toString();
+    credit.updatedAt = now;
+    data.credits[owner] = credit;
+    total += lamports;
+  }
+  const pool = data.pools[mint];
+  if (pool) {
+    const left = BigInt(pool.lamports) - total;
+    pool.lamports = (left < 0n ? 0n : left).toString();
+    pool.updatedAt = now;
+  }
+  save();
+  return total;
+}
+
+/** Spends (negative) or refunds (positive) a holder's credit. */
+export function adjustCredit(wallet: string, lamports: bigint) {
+  const data = load();
+  const credit = data.credits[wallet] ?? { lamports: "0", earnedLamports: "0", byMint: {}, updatedAt: "" };
+  const next = BigInt(credit.lamports) + lamports;
+  credit.lamports = (next < 0n ? 0n : next).toString();
+  credit.updatedAt = new Date().toISOString();
+  data.credits[wallet] = credit;
+  save();
+  return credit;
+}
+
+export function getLaunchTable() {
+  return load().launchTable;
+}
+
+export function setLaunchTable(address: string) {
+  const data = load();
+  data.launchTable = address;
   save();
 }

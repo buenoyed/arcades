@@ -2,11 +2,12 @@ import { PublicKey } from "@solana/web3.js";
 import { z } from "zod";
 import { errorMessage, json, rateLimit, requireOrigin } from "@/lib/api";
 import { ensureCreator, resolveForLaunch } from "@/lib/identities";
-import { buildLaunchTransaction, MAX_DEV_BUY_SOL } from "@/lib/launch";
+import { buildLaunchTransaction, LaunchesPausedError, MAX_DEV_BUY_SOL } from "@/lib/launch";
 import { uploadMetadata } from "@/lib/metadata";
 import { isProvider } from "@/lib/providers";
 import { isAddress } from "@/lib/solana";
 import { savePending } from "@/lib/store";
+import { unlockKeypair } from "@/lib/vault";
 
 const optionalUrl = z
   .string()
@@ -71,7 +72,7 @@ export async function POST(request: Request) {
 
     const built = await buildLaunchTransaction({
       launcher: new PublicKey(input.launcher),
-      creatorWallet: new PublicKey(creator.walletAddress),
+      creatorWallet: unlockKeypair(creator.key),
       name: input.name,
       symbol: input.symbol,
       uri: metadata.uri,
@@ -102,6 +103,7 @@ export async function POST(request: Request) {
       creatorKey: creator.key,
     });
   } catch (error) {
+    if (error instanceof LaunchesPausedError) return json({ error: error.message }, 503);
     console.error("launch prepare failed", error);
     return json({ error: errorMessage(error, "Could not prepare the launch.") }, 500);
   }

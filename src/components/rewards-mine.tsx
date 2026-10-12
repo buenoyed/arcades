@@ -19,6 +19,13 @@ type Prize = {
   redemption: { code: string | null; pin: string | null; link: string | null; instructions: string | null } | null;
 };
 
+type Balance = {
+  balanceUsd: number;
+  earnedUsd: number;
+  cardThresholdUsd: number;
+  coins: Array<{ mint: string; symbol: string; earnedUsd: number }>;
+};
+
 const REDEEM_URL = "https://store.steampowered.com/account/redeemwalletcode";
 
 export function RewardsMine() {
@@ -27,9 +34,21 @@ export function RewardsMine() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [balance, setBalance] = useState<Balance | null>(null);
+
   useEffect(() => {
     setPrizes(null);
     setError(null);
+    setBalance(null);
+    if (!wallet.address) return;
+    let live = true;
+    fetch(`/api/rewards?wallet=${wallet.address}`)
+      .then((res) => (res.ok ? (res.json() as Promise<Balance>) : null))
+      .then((data) => live && setBalance(data))
+      .catch(() => null);
+    return () => {
+      live = false;
+    };
   }, [wallet.address]);
 
   async function unlock() {
@@ -75,12 +94,35 @@ export function RewardsMine() {
         )}
       </div>
 
+      {balance && (
+        <div>
+          <div className="kv">
+            <span>Toward your next card</span>
+            <span>{formatUsd(balance.balanceUsd)} of {formatUsd(balance.cardThresholdUsd)}</span>
+          </div>
+          <div className="bar" aria-hidden style={{ margin: ".3rem 0 .6rem" }}>
+            <span style={{ width: `${Math.min(100, (balance.balanceUsd / balance.cardThresholdUsd) * 100)}%` }} />
+          </div>
+          <div className="kv"><span>Earned so far</span><span>{formatUsd(balance.earnedUsd)}</span></div>
+          {balance.coins.length > 0 && (
+            <div className="kv">
+              <span>From</span>
+              <span className="row" style={{ justifyContent: "flex-end" }}>
+                {balance.coins.slice(0, 5).map((coin) => (
+                  <Link key={coin.mint} href={`/coin/${coin.mint}`} className="tag">${coin.symbol} {formatUsd(coin.earnedUsd)}</Link>
+                ))}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
       {error && <div className="notice notice--err">{error}</div>}
 
       {prizes !== null &&
         (prizes.length === 0 ? (
           <p className="dim" style={{ margin: 0 }}>
-            No prizes for this wallet yet. Hold at least 100,000 tokens of any ARCADES coin to enter every draw.
+            No cards for this wallet yet. Hold at least 100,000 tokens of any ARCADES coin to get a share of every payout.
           </p>
         ) : (
           <div className="stack">
@@ -98,7 +140,7 @@ export function RewardsMine() {
                   ) : prize.status === "pending" ? (
                     <span className="tag">Buying card…</span>
                   ) : (
-                    <span className="tag">Order failed, refunded to the pool</span>
+                    <span className="tag">Order failed, refunded to your balance</span>
                   )}
                 </div>
                 {prize.redemption && (

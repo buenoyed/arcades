@@ -7,10 +7,11 @@ import { rewardsOverview } from "@/lib/rewards";
 export const metadata: Metadata = { title: "Holder rewards" };
 export const dynamic = "force-dynamic";
 
-const STATUS: Record<string, string> = { delivered: "Sent", pending: "Buying card", failed: "Refunded to pool" };
+const STATUS: Record<string, string> = { delivered: "Sent", pending: "Buying card", failed: "Refunded to balance" };
 
 export default async function RewardsPage() {
   const overview = await rewardsOverview();
+  const minHolding = overview.minHolding.toLocaleString("en-US");
   return (
     <section className="section">
       <div className="wrap stack" style={{ gap: "2.5rem" }}>
@@ -23,13 +24,14 @@ export default async function RewardsPage() {
           </div>
           <p className="dim" style={{ maxWidth: "72ch", marginTop: "-.5rem" }}>
             Every coin launched on ARCADES splits its creator fees 50/50: half to the dev, half to its holders. Every{" "}
-            {overview.roundMinutes} minutes we collect the holder half, buy Steam gift cards with it, and draw a winner
-            from every wallet holding at least {overview.minHolding.toLocaleString("en-US")} tokens of that coin. Your
-            chance is proportional to how much you hold. Winners connect their wallet here to see the code.
+            {overview.roundMinutes} minutes the holder half is shared between every wallet holding {minHolding}+ tokens,
+            in proportion to how much each holds. Hold 3% of the eligible supply and you get 3% of every payout. Your share
+            builds up, and as soon as it reaches {formatUsd(overview.cardThresholdUsd)} we buy you a Steam gift card
+            automatically.
           </p>
           {!overview.live && (
             <div className="notice" style={{ marginTop: "1rem" }}>
-              Gift card buying isn&apos;t switched on yet. Fees still collect in each coin&apos;s pool until it is.
+              Gift card buying isn&apos;t switched on yet. Holder shares still build up and are paid out as cards once it is.
             </div>
           )}
         </div>
@@ -37,15 +39,15 @@ export default async function RewardsPage() {
         <RewardsMine />
 
         <div className="stack">
-          <p className="kicker">PRIZE POOLS</p>
+          <p className="kicker">COINS PAYING HOLDERS</p>
           {overview.coins.length === 0 ? (
             <p className="dim">No coins with holder rewards yet.</p>
           ) : (
             <div className="tbl">
               <div className="tbl__row tbl__head">
                 <span>Coin</span>
-                <span>Pool now</span>
-                <span>Collected ever</span>
+                <span>Waiting to be shared</span>
+                <span>Paid to holders ever</span>
               </div>
               {overview.coins.map((coin) => (
                 <Link key={coin.mint} href={`/coin/${coin.mint}`} className="tbl__row">
@@ -62,35 +64,35 @@ export default async function RewardsPage() {
         </div>
 
         <div className="stack">
-          <p className="kicker">RECENT WINNERS</p>
-          {overview.draws.length === 0 ? (
-            <p className="dim">No draws yet. The first card is bought once a pool reaches the smallest card value.</p>
+          <p className="kicker">RECENT CARDS</p>
+          {overview.cards.length === 0 ? (
+            <p className="dim">No cards yet. The first goes out when a holder&apos;s share reaches {formatUsd(overview.cardThresholdUsd)}.</p>
           ) : (
             <div className="tbl">
               <div className="tbl__row tbl__head">
-                <span>Winner</span>
-                <span>Prize</span>
-                <span>Odds</span>
+                <span>Holder</span>
+                <span>Card</span>
                 <span>Status</span>
               </div>
-              {overview.draws.map((draw) => (
-                <div key={draw.id} className="tbl__row" title={`Draw seed: ${draw.seed}`}>
+              {overview.cards.map((card) => (
+                <div key={card.id} className="tbl__row">
                   <span>
-                    <a href={`https://solscan.io/account/${draw.winner}`} target="_blank" rel="noreferrer">{shortAddress(draw.winner)}</a>
-                    <span className="dim"> · {timeAgo(draw.createdAt)}</span>
+                    <a href={`https://solscan.io/account/${card.winner}`} target="_blank" rel="noreferrer">{shortAddress(card.winner)}</a>
+                    <span className="dim"> · {timeAgo(card.createdAt)}</span>
                   </span>
                   <span>
-                    {formatUsd(draw.valueUsd)} Steam · <Link href={`/coin/${draw.mint}`}>${draw.symbol}</Link>
+                    {formatUsd(card.valueUsd)} Steam{card.symbol && <> · <Link href={`/coin/${card.mint}`}>${card.symbol}</Link></>}
                   </span>
-                  <span className="dim">{draw.chance}% of {draw.eligibleHolders}</span>
-                  <span className={draw.status === "delivered" ? "tag tag--ok" : "tag"}>{STATUS[draw.status] ?? draw.status}</span>
+                  <span className={card.status === "delivered" ? "tag tag--ok" : "tag"}>{STATUS[card.status] ?? card.status}</span>
                 </div>
               ))}
             </div>
           )}
           <p className="hint">
-            Each draw picks a random point in the total eligible balance using a recent Solana blockhash, so bigger
-            holders win more often. Pools, dev wallets and program accounts are excluded.
+            {overview.earningHolders} wallets are building toward a card. Each wallet counts with the smaller of its balance
+            now and {overview.roundMinutes} minutes ago, so buying right before a payout and selling after earns nothing.
+            Liquidity pools, dev wallets and program accounts are excluded. About 12% of each card covers Bitrefill&apos;s
+            price and network fees.
           </p>
         </div>
       </div>

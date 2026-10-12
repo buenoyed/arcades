@@ -86,7 +86,8 @@ export default function DocsPage() {
             <h3>Where trading fees go</h3>
             <p>
               pump.fun pays a creator fee on every trade, on the bonding curve and on PumpSwap after graduation. Every coin
-              launched on ARCADES uses pump.fun&apos;s fee sharing, locked at a 50/50 split right after launch:
+              launched on ARCADES uses pump.fun&apos;s fee sharing at a 50/50 split, set and locked inside the launch
+              transaction itself, before the first trade:
             </p>
             <table>
               <tbody>
@@ -104,21 +105,28 @@ export default function DocsPage() {
           <section id="rewards">
             <h2>Holder rewards</h2>
             <ol>
-              <li>Every {REWARDS_ROUND_MINUTES} minutes the holder half of each coin&apos;s fees goes into that coin&apos;s prize pool.</li>
-              <li>Once a pool can cover a Steam gift card (from $5), we buy one through Bitrefill.</li>
+              <li>Every {REWARDS_ROUND_MINUTES} minutes we collect the holder half of each coin&apos;s fees.</li>
               <li>
-                A winner is drawn from every wallet holding at least {MIN_HOLDING_TOKENS.toLocaleString("en-US")} of that coin.
-                Your chance is your share of the total eligible balance: hold 10% of it, win about 10% of the cards.
+                It&apos;s shared between every wallet holding at least {MIN_HOLDING_TOKENS.toLocaleString("en-US")} of that
+                coin, in proportion to how much each holds. Hold 3% of all eligible tokens and you get 3% of that payout.
               </li>
+              <li>Your share adds to a balance, across every ARCADES coin you hold.</li>
+              <li>When your balance reaches about $5.60 (a $5 card plus fees), we buy you a Steam gift card through Bitrefill.</li>
               <li>
-                Go to <Link className="link" href="/rewards">Rewards</Link>, connect your wallet and sign a message. Your code
-                shows up there. Redeem it on Steam.
+                Go to <Link className="link" href="/rewards">Rewards</Link> and connect your wallet to see your balance. To
+                see your code, sign a message, then redeem it on Steam.
               </li>
             </ol>
+            <h3>Example</h3>
             <p>
-              The draw uses a recent Solana blockhash as its random seed, and every draw is listed publicly. Liquidity pools,
-              the creator&apos;s fee wallet and program accounts can&apos;t win. Signing the message is free and sends no
-              transaction. Cards are US-region Steam Wallet codes.
+              A coin pays $20 to holders in one round. Four wallets hold 100k+ tokens: 3M, 1M, 500k and 500k, so 5M in total.
+              They get $12, $4, $2 and $2. The first wallet gets a card right away. The others carry their share into the next
+              round.
+            </p>
+            <p>
+              Each wallet counts with the smaller of its balance now and {REWARDS_ROUND_MINUTES} minutes earlier, so buying
+              just before a payout and selling straight after earns nothing. Liquidity pools, the creator&apos;s fee wallet and
+              program accounts are left out. Signing is free and sends no transaction. Cards are US-region Steam Wallet codes.
             </p>
           </section>
 
@@ -172,7 +180,7 @@ export default function DocsPage() {
             <p><b>Can I launch a coin for a game I don&apos;t own?</b> Yes, as on pump.fun. You just can&apos;t take its fees. They wait for the real dev.</p>
             <p><b>What if the dev never claims?</b> The fees stay in that account&apos;s wallet and pump.fun vaults. No one else can withdraw them.</p>
             <p><b>Does ARCADES take a cut?</b> No. Half the creator fees go to the creator and half to holders as Steam gift cards. pump.fun&apos;s normal protocol fees apply to trades.</p>
-            <p><b>Why didn&apos;t I win with 100,000 tokens?</b> The draw is weighted by holdings, so small holders win less often. Over many draws, cards go out in proportion to holdings.</p>
+            <p><b>I hold 100,000 tokens. Why no card yet?</b> Your share builds up every round until it reaches a card. Bigger holders and busier coins get there faster.</p>
             <p><b>Is this financial advice?</b> No. Memecoins are extremely risky. Only use money you can lose.</p>
           </section>
         </article>

@@ -1,15 +1,19 @@
-import { createHash } from "crypto";
 import { PublicKey, SystemProgram } from "@solana/web3.js";
 import { bitrefillConfigured, createSolInvoice, denominations, giftCardProduct, invoiceStatus, orderRedemption } from "@/lib/bitrefill";
 import { encryptSecret } from "@/lib/crypto";
 import { MIN_HOLDING_TOKENS, REWARDS_ROUND_MINUTES as ROUND_MINUTES, rpcUrl } from "@/lib/env";
-import { verifyLaunched } from "@/lib/launch";
+import { ensureLaunchTable, verifyLaunched } from "@/lib/launch";
 import { connection, solPriceUsd } from "@/lib/solana";
 import { SPLIT_SETUP_LAMPORTS, distributeSplit, rewardsKeypair, sendServerTransaction, setupSplit } from "@/lib/split";
 import {
   addReward,
   addToken,
+  adjustCredit,
   adjustPool,
+  creditHolders,
+  getCredit,
+  getToken,
+  listCredits,
   listPending,
   listPools,
   listRewards,
@@ -27,12 +31,14 @@ const MIN_HOLDING = BigInt(MIN_HOLDING_TOKENS) * 10n ** BigInt(TOKEN_DECIMALS);
 const MIN_DISTRIBUTE_LAMPORTS = 2_000_000;
 /** Bitrefill's markup plus SOL price movement between quote and payment. */
 const CARD_PRICE_BUFFER = 1.12;
-/** Network fee for paying a Bitrefill invoice, charged to that coin's pool. */
+/** Network fee for paying a Bitrefill invoice, charged to the holder's balance. */
 const PAYMENT_FEE_LAMPORTS = 20_000n;
+const SMALLEST_CARD_USD = 5;
+const CARDS_PER_ROUND = 10;
 
 type Holder = { owner: string; amount: bigint };
 
-/** Every wallet holding the coin, merged by owner. Uses Helius DAS when available. */
+/** Every wallet holding the coin, merged by owner (Helius DAS). */
 async function holders(mint: string): Promise<Holder[]> {
   const byOwner = new Map<string, bigint>();
   for (let page = 1; page <= 20; page += 1) {
@@ -52,7 +58,7 @@ async function holders(mint: string): Promise<Holder[]> {
   return [...byOwner].map(([owner, amount]) => ({ owner, amount }));
 }
 
-/** Wallets eligible for a draw: real wallets (not the curve, pools or other PDAs) above the minimum, minus ARCADES' own. */
+/** Real wallets (not the curve, pools or other PDAs) holding at least the minimum, minus ARCADES' own. */
 export async function eligibleHolders(token: TokenRecord, rewards: string) {
   const excluded = new Set([rewards, token.creatorWallet]);
   return (await holders(token.mint)).filter((item) => {
@@ -65,16 +71,17 @@ export async function eligibleHolders(token: TokenRecord, rewards: string) {
   });
 }
 
-/** Weighted by balance: each eligible token is one ticket. The seed is public so anyone can re-run the draw. */
-export function drawWinner(eligible: Holder[], seed: string) {
-  const sorted = [...eligible].sort((a, b) => (a.owner < b.owner ? -1 : 1));
-  const total = sorted.reduce((sum, item) => sum + item.amount, 0n);
-  let ticket = BigInt(`0x${createHash("sha256").update(seed).digest("hex")}`) % total;
-  for (const item of sorted) {
-    if (ticket < item.amount) return { winner: item, total };
-    ticket -= item.amount;
-  }
-  return { winner: sorted[sorted.length - 1], total };
+/**
+ * Pro-rata shares. Each wallet counts with the smaller of its balance now and at the
+ * previous round, so buying right before a payout and selling right after earns nothing.
+ */
+export function shareOut(lamports: bigint, now: Holder[], previous: Map<string, bigint>) {
+  const weights = now
+    .map((item) => ({ owner: item.owner, amount: item.amount < (previous.get(item.owner) ?? 0n) ? item.amount : previous.get(item.owner) ?? 0n }))
+    .filter((item) => item.amount >= MIN_HOLDING);
+  const total = weights.reduce((sum, item) => sum + item.amount, 0n);
+  if (total === 0n) return [];
+  return weights.map((item) => ({ owner: item.owner, lamports: (lamports * item.amount) / total }));
 }
 
 async function recoverPendingLaunches() {
@@ -87,18 +94,19 @@ async function recoverPendingLaunches() {
   }
 }
 
-/** SOL in the rewards wallet that belongs to no coin's pool: top-ups from the owner, used to migrate older coins. */
+/** SOL in the rewards wallet that belongs to no pool or holder: owner top-ups, used for setup. */
 async function freeRewardsLamports() {
   const conn = connection();
   const [balance, rent] = await Promise.all([conn.getBalance(rewardsKeypair().publicKey), conn.getMinimumBalanceForRentExemption(0)]);
   const pooled = Object.values(listPools()).reduce((sum, pool) => sum + BigInt(pool.lamports), 0n);
-  return BigInt(balance) - pooled - BigInt(rent);
+  const owed = Object.values(listCredits()).reduce((sum, credit) => sum + BigInt(credit.lamports), 0n);
+  return BigInt(balance) - pooled - owed - BigInt(rent);
 }
 
+/** Records splits made at launch, and moves coins launched before the split existed. */
 async function ensureSplits() {
-  const cutoff = Date.now() - 3 * 60_000;
   for (const token of listTokens()) {
-    if (token.split || Date.parse(token.createdAt) > cutoff) continue;
+    if (token.split) continue;
     if (!token.splitPrefunded && (await freeRewardsLamports()) < BigInt(SPLIT_SETUP_LAMPORTS) + 50_000n) continue;
     await setupSplit(token).catch((error) => console.error("split setup failed", token.mint, error instanceof Error ? error.message : error));
   }
@@ -116,6 +124,26 @@ async function distributeAll() {
   }
 }
 
+const snapshots = new Map<string, Map<string, bigint>>();
+
+async function shareAllPools() {
+  const rewards = rewardsKeypair().publicKey.toBase58();
+  for (const token of listTokens()) {
+    if (!token.split) continue;
+    try {
+      const now = await eligibleHolders(token, rewards);
+      const previous = snapshots.get(token.mint);
+      snapshots.set(token.mint, new Map(now.map((item) => [item.owner, item.amount])));
+      const pool = BigInt(listPools()[token.mint]?.lamports ?? "0");
+      if (!previous || pool <= 0n) continue;
+      const shares = shareOut(pool, now, previous);
+      if (shares.length) creditHolders(token.mint, shares);
+    } catch (error) {
+      console.error("share failed", token.mint, error instanceof Error ? error.message : error);
+    }
+  }
+}
+
 async function settleRewards() {
   for (const reward of listRewards()) {
     if (reward.status !== "pending") continue;
@@ -124,7 +152,7 @@ async function settleRewards() {
       const orderId = reward.orderId ?? invoice.orders?.[0]?.id ?? null;
       if (["denied", "blocked", "payment_error"].includes(invoice.status)) {
         updateReward(reward.id, { status: "failed", error: `Invoice ${invoice.status}` });
-        adjustPool(reward.mint, BigInt(reward.priceLamports));
+        adjustCredit(reward.winner, BigInt(reward.priceLamports));
         continue;
       }
       if (!orderId) continue;
@@ -139,7 +167,7 @@ async function settleRewards() {
         });
       } else if (order.status === "failed" || order.status === "refunded") {
         updateReward(reward.id, { status: "failed", orderId, error: `Order ${order.status}` });
-        adjustPool(reward.mint, BigInt(reward.priceLamports));
+        adjustCredit(reward.winner, BigInt(reward.priceLamports));
       } else if (!reward.orderId) {
         updateReward(reward.id, { orderId });
       }
@@ -149,52 +177,48 @@ async function settleRewards() {
   }
 }
 
-async function drawAll() {
+function topMint(byMint: Record<string, string>) {
+  return Object.entries(byMint).sort((a, b) => (BigInt(b[1]) > BigInt(a[1]) ? 1 : -1))[0]?.[0] ?? "";
+}
+
+/** Buys a card for every holder whose balance covers one, biggest balances first. */
+async function buyCards() {
   if (!bitrefillConfigured()) return;
   const conn = connection();
   const rewards = rewardsKeypair();
   const [cards, solUsd] = await Promise.all([denominations(), solPriceUsd()]);
   if (!cards.length || !solUsd) return;
-  const tokens = new Map(listTokens().map((token) => [token.mint, token]));
+  const usd = (lamports: bigint) => (Number(lamports) / 1e9) * solUsd;
 
-  for (const [mint, pool] of Object.entries(listPools())) {
-    const token = tokens.get(mint);
-    if (!token) continue;
-    const poolLamports = BigInt(pool.lamports);
-    const poolUsd = (Number(poolLamports) / 1e9) * solUsd;
-    const card = [...cards].reverse().find((item) => item.value * CARD_PRICE_BUFFER <= poolUsd);
+  const ready = Object.entries(listCredits())
+    .map(([wallet, credit]) => ({ wallet, lamports: BigInt(credit.lamports), byMint: credit.byMint }))
+    .filter((item) => usd(item.lamports) >= cards[0].value * CARD_PRICE_BUFFER)
+    .sort((a, b) => (b.lamports > a.lamports ? 1 : -1))
+    .slice(0, CARDS_PER_ROUND);
+
+  for (const holder of ready) {
+    const card = [...cards].reverse().find((item) => item.value * CARD_PRICE_BUFFER <= usd(holder.lamports));
     if (!card) continue;
-
     try {
-      const eligible = await eligibleHolders(token, rewards.publicKey.toBase58());
-      if (!eligible.length) continue;
-
       const invoice = await createSolInvoice(card, rewards.publicKey.toBase58());
       const cost = invoice.lamports + PAYMENT_FEE_LAMPORTS;
       const [balance, rent] = await Promise.all([conn.getBalance(rewards.publicKey), conn.getMinimumBalanceForRentExemption(0)]);
-      if (cost > poolLamports || BigInt(balance) - cost < BigInt(rent)) continue;
-
-      const { blockhash } = await conn.getLatestBlockhash("finalized");
-      const seed = `${blockhash}:${mint}:${invoice.id}`;
-      const { winner, total } = drawWinner(eligible, seed);
+      if (cost > holder.lamports || BigInt(balance) - cost < BigInt(rent)) continue;
 
       const paymentSignature = await sendServerTransaction(rewards, [
         SystemProgram.transfer({ fromPubkey: rewards.publicKey, toPubkey: new PublicKey(invoice.address), lamports: invoice.lamports }),
       ]);
-      adjustPool(mint, -cost);
+      adjustCredit(holder.wallet, -cost);
+      const mint = topMint(holder.byMint);
       addReward({
         mint,
-        symbol: token.symbol,
-        winner: winner.owner,
-        winnerBalance: winner.amount.toString(),
-        eligibleBalance: total.toString(),
-        eligibleHolders: eligible.length,
-        seed,
+        symbol: getToken(mint)?.symbol ?? "",
+        winner: holder.wallet,
         product: giftCardProduct(),
         valueUsd: card.value,
         invoiceId: invoice.id,
         orderId: invoice.orderId,
-        priceLamports: invoice.lamports.toString(),
+        priceLamports: cost.toString(),
         paymentSignature,
         status: "pending",
         secret: null,
@@ -203,14 +227,20 @@ async function drawAll() {
         revealedAt: null,
       });
     } catch (error) {
-      console.error("reward draw failed", mint, error instanceof Error ? error.message : error);
+      console.error("card purchase failed", holder.wallet, error instanceof Error ? error.message : error);
     }
   }
 }
 
-/** Public view for the rewards page: pools per coin and recent draws (never the codes). */
+async function cardThresholdUsd() {
+  if (!bitrefillConfigured()) return SMALLEST_CARD_USD * CARD_PRICE_BUFFER;
+  const cards = await denominations().catch(() => []);
+  return (cards[0]?.value ?? SMALLEST_CARD_USD) * CARD_PRICE_BUFFER;
+}
+
+/** Public view for the rewards page: pools per coin and recent cards (never the codes). */
 export async function rewardsOverview() {
-  const solUsd = await solPriceUsd().catch(() => 0);
+  const [solUsd, threshold] = await Promise.all([solPriceUsd().catch(() => 0), cardThresholdUsd()]);
   const pools = listPools();
   const usd = (lamports: string | bigint) => (Number(lamports) / 1e9) * solUsd;
   const coins = listTokens()
@@ -223,30 +253,44 @@ export async function rewardsOverview() {
       poolUsd: usd(pools[token.mint]?.lamports ?? "0"),
       totalUsd: usd(pools[token.mint]?.totalLamports ?? "0"),
     }))
-    .sort((a, b) => b.poolUsd - a.poolUsd);
-  const draws = listRewards()
+    .sort((a, b) => b.totalUsd - a.totalUsd);
+  const cards = listRewards()
     .slice(0, 40)
     .map((reward) => ({
       id: reward.id,
       mint: reward.mint,
       symbol: reward.symbol,
       winner: reward.winner,
-      chance: Number((BigInt(reward.winnerBalance) * 10_000n) / BigInt(reward.eligibleBalance || "1")) / 100,
-      eligibleHolders: reward.eligibleHolders,
       valueUsd: reward.valueUsd,
       status: reward.status,
-      seed: reward.seed,
       createdAt: reward.createdAt,
     }));
-  const status = rewardsStatus();
+  const credits = Object.values(listCredits());
   return {
     coins,
-    draws,
+    cards,
+    earningHolders: credits.filter((credit) => BigInt(credit.lamports) > 0n).length,
+    cardThresholdUsd: threshold,
     minHolding: MIN_HOLDING_TOKENS,
     roundMinutes: ROUND_MINUTES,
     product: giftCardProduct(),
     live: bitrefillConfigured(),
-    lastRunAt: status.lastRunAt,
+    lastRunAt: rewardsStatus().lastRunAt,
+  };
+}
+
+/** A wallet's balance toward its next card. Public: it's derived from public holdings. */
+export async function walletRewards(wallet: string) {
+  const [solUsd, threshold] = await Promise.all([solPriceUsd().catch(() => 0), cardThresholdUsd()]);
+  const credit = getCredit(wallet);
+  const usd = (lamports: string) => (Number(lamports) / 1e9) * solUsd;
+  return {
+    balanceUsd: usd(credit?.lamports ?? "0"),
+    earnedUsd: usd(credit?.earnedLamports ?? "0"),
+    cardThresholdUsd: threshold,
+    coins: Object.entries(credit?.byMint ?? {})
+      .map(([mint, lamports]) => ({ mint, symbol: getToken(mint)?.symbol ?? "", earnedUsd: usd(lamports) }))
+      .sort((a, b) => b.earnedUsd - a.earnedUsd),
   };
 }
 
@@ -257,10 +301,14 @@ export async function runRewardsRound() {
   running = true;
   try {
     await recoverPendingLaunches();
+    await ensureLaunchTable(await freeRewardsLamports()).catch((error) =>
+      console.error("launch table setup failed", error instanceof Error ? error.message : error),
+    );
     await ensureSplits();
     await distributeAll();
+    await shareAllPools();
     await settleRewards();
-    await drawAll();
+    await buyCards();
     setRewardsStatus({ lastRunAt: new Date().toISOString(), lastError: null });
   } catch (error) {
     console.error("rewards round failed", error);

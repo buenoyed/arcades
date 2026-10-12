@@ -1,5 +1,6 @@
 import {
   AddressLookupTableAccount,
+  AddressLookupTableProgram,
   ComputeBudgetProgram,
   Keypair,
   PublicKey,
@@ -8,27 +9,37 @@ import {
   VersionedTransaction,
   type TransactionInstruction,
 } from "@solana/web3.js";
-import { NATIVE_MINT } from "@solana/spl-token";
+import {
+  NATIVE_MINT,
+  TOKEN_2022_PROGRAM_ID,
+  createAssociatedTokenAccountIdempotentInstruction,
+  getAssociatedTokenAddressSync,
+} from "@solana/spl-token";
 import BN from "bn.js";
-import { PUMP_SDK, bondingCurvePda, feeSharingConfigPda, getBuyTokenAmountFromSolAmount } from "@pump-fun/pump-sdk";
+import { PUMP_SDK, bondingCurvePda, feeSharingConfigPda, getBuyTokenAmountFromSolAmount, type Global } from "@pump-fun/pump-sdk";
 import { CREATOR_LAUNCH_FEE_SOL } from "@/lib/env";
 import { LAMPORTS, connection, pump } from "@/lib/solana";
-import { SPLIT_SETUP_LAMPORTS, rewardsAddress } from "@/lib/split";
+import { CREATOR_SHARE_BPS, REWARDS_SHARE_BPS, SPLIT_SETUP_LAMPORTS, rewardsAddress, rewardsKeypair, sendServerTransaction } from "@/lib/split";
+import { getLaunchTable, setLaunchTable } from "@/lib/store";
 
 export const MAX_DEV_BUY_SOL = 50;
 const TX_LIMIT = 1232;
 
-let lookupCache: { address: string; account: AddressLookupTableAccount; at: number } | null = null;
+type BuyBuilder = (params: {
+  global: Global;
+  mint: PublicKey;
+  creator: PublicKey;
+  user: PublicKey;
+  associatedUser: PublicKey;
+  amount: BN;
+  solAmount: BN;
+  slippage: number;
+  tokenProgram: PublicKey;
+  mayhemMode: boolean;
+}) => Promise<TransactionInstruction>;
 
-async function launchLookupTable() {
-  const address = process.env.LAUNCH_LOOKUP_TABLE;
-  if (!address) return null;
-  if (lookupCache?.address === address && Date.now() - lookupCache.at < 10 * 60_000) return lookupCache.account;
-  const result = await connection().getAddressLookupTable(new PublicKey(address)).catch(() => null);
-  if (!result?.value) return null;
-  lookupCache = { address, account: result.value, at: Date.now() };
-  return result.value;
-}
+/** The SDK's legacy buy builder; public builders assume the curve creator is a wallet, not a sharing config. */
+const buyInstruction = (PUMP_SDK as unknown as { buyInstruction: BuyBuilder }).buyInstruction.bind(PUMP_SDK);
 
 function computeBudget(units: number) {
   return [
@@ -37,79 +48,158 @@ function computeBudget(units: number) {
   ];
 }
 
-/** Raw launch instructions: [create, (createAta, buy)?] plus the creator launch fee. */
+/**
+ * The launch: create_v2 with the creator's fee wallet as creator, the launch fee, and the
+ * locked 50/50 fee split, all in one instruction list so the coin never trades without it.
+ * The dev buy (if any) trades against the sharing config's vault.
+ */
 export async function launchInstructions(input: {
   mint: PublicKey;
   launcher: PublicKey;
   creatorWallet: PublicKey;
+  rewards: PublicKey;
   name: string;
   symbol: string;
   uri: string;
   devBuySol: number;
+  global?: Global;
 }) {
-  const sdk = pump();
   const devBuyLamports = Math.floor(Math.max(0, Math.min(input.devBuySol, MAX_DEV_BUY_SOL)) * LAMPORTS);
-  let create: TransactionInstruction[];
-  let buy: TransactionInstruction[] = [];
-
-  if (devBuyLamports > 0) {
-    const [global, feeConfig] = await Promise.all([sdk.fetchGlobal(), sdk.fetchFeeConfig().catch(() => null)]);
-    const solAmount = new BN(devBuyLamports);
-    const amount = getBuyTokenAmountFromSolAmount({
-      global,
-      feeConfig,
-      mintSupply: null,
-      bondingCurve: null,
-      amount: solAmount,
-      quoteMint: NATIVE_MINT,
-    });
-    const [createIx, ...rest] = await PUMP_SDK.createV2AndBuyInstructions({
-      global,
+  const create = [
+    await PUMP_SDK.createV2Instruction({
       mint: input.mint,
       name: input.name,
       symbol: input.symbol,
       uri: input.uri,
       creator: input.creatorWallet,
       user: input.launcher,
-      amount,
-      solAmount,
       mayhemMode: false,
-    });
-    create = [createIx];
-    buy = rest;
-  } else {
-    create = [
-      await PUMP_SDK.createV2Instruction({
-        mint: input.mint,
-        name: input.name,
-        symbol: input.symbol,
-        uri: input.uri,
-        creator: input.creatorWallet,
-        user: input.launcher,
-        mayhemMode: false,
-      }),
-    ];
-  }
-
-  const extra = [
+    }),
     SystemProgram.transfer({
       fromPubkey: input.launcher,
       toPubkey: input.creatorWallet,
       lamports: Math.round(CREATOR_LAUNCH_FEE_SOL * LAMPORTS) + SPLIT_SETUP_LAMPORTS,
     }),
+    await PUMP_SDK.createFeeSharingConfig({ creator: input.creatorWallet, mint: input.mint, pool: null }),
+    await PUMP_SDK.updateFeeShares({
+      authority: input.creatorWallet,
+      mint: input.mint,
+      currentShareholders: [input.creatorWallet],
+      newShareholders: [
+        { address: input.creatorWallet, shareBps: CREATOR_SHARE_BPS },
+        { address: input.rewards, shareBps: REWARDS_SHARE_BPS },
+      ],
+      bondingCurveComplete: false,
+    }),
   ];
-  const rewards = rewardsAddress();
-  const [rewardsBalance, rent] = await Promise.all([
-    connection().getBalance(rewards).catch(() => 0),
-    connection().getMinimumBalanceForRentExemption(0),
-  ]);
-  if (rewardsBalance < rent) {
-    extra.push(SystemProgram.transfer({ fromPubkey: input.launcher, toPubkey: rewards, lamports: rent - rewardsBalance }));
+
+  let buy: TransactionInstruction[] = [];
+  if (devBuyLamports > 0) {
+    const sdk = pump();
+    const [global, feeConfig] = await Promise.all([input.global ?? sdk.fetchGlobal(), sdk.fetchFeeConfig().catch(() => null)]);
+    const solAmount = new BN(devBuyLamports);
+    const amount = getBuyTokenAmountFromSolAmount({ global, feeConfig, mintSupply: null, bondingCurve: null, amount: solAmount, quoteMint: NATIVE_MINT });
+    const associatedUser = getAssociatedTokenAddressSync(input.mint, input.launcher, true, TOKEN_2022_PROGRAM_ID);
+    buy = [
+      createAssociatedTokenAccountIdempotentInstruction(input.launcher, associatedUser, input.launcher, input.mint, TOKEN_2022_PROGRAM_ID),
+      await buyInstruction({
+        global,
+        mint: input.mint,
+        creator: feeSharingConfigPda(input.mint),
+        user: input.launcher,
+        associatedUser,
+        amount,
+        solAmount,
+        slippage: 1,
+        tokenProgram: TOKEN_2022_PROGRAM_ID,
+        mayhemMode: false,
+      }),
+    ];
   }
-  return { create, buy, extra };
+  return { create, buy };
 }
 
-function compile(payer: PublicKey, blockhash: string, instructions: TransactionInstruction[], tables: AddressLookupTableAccount[] = []) {
+function accountsOf(instructions: TransactionInstruction[]) {
+  const keys = new Set<string>();
+  for (const ix of instructions) {
+    keys.add(ix.programId.toBase58());
+    for (const key of ix.keys) keys.add(key.pubkey.toBase58());
+  }
+  return keys;
+}
+
+/** Accounts every launch uses (programs, pump globals, the rewards wallet): what the lookup table holds. */
+async function sharedLaunchAccounts() {
+  const global = await pump().fetchGlobal();
+  const sample = async () => {
+    const { create, buy } = await launchInstructions({
+      mint: Keypair.generate().publicKey,
+      launcher: Keypair.generate().publicKey,
+      creatorWallet: Keypair.generate().publicKey,
+      rewards: rewardsAddress(),
+      name: "A",
+      symbol: "A",
+      uri: "A",
+      devBuySol: 0.01,
+      global,
+    });
+    return accountsOf([...computeBudget(1), ...create, ...buy]);
+  };
+  const [first, second] = await Promise.all([sample(), sample()]);
+  return [...first].filter((key) => second.has(key)).map((key) => new PublicKey(key));
+}
+
+let tableCache: { account: AddressLookupTableAccount; at: number } | null = null;
+
+async function launchTable() {
+  const address = getLaunchTable();
+  if (!address) return null;
+  if (tableCache?.account.key.toBase58() === address && Date.now() - tableCache.at < 10 * 60_000) return tableCache.account;
+  const result = await connection().getAddressLookupTable(new PublicKey(address)).catch(() => null);
+  if (!result?.value) return null;
+  tableCache = { account: result.value, at: Date.now() };
+  return result.value;
+}
+
+/** pump.fun lookup table rent for ~25 addresses, plus fees. */
+export const LAUNCH_TABLE_LAMPORTS = 8_000_000;
+
+/**
+ * Creates (once) and tops up the lookup table that lets the launch and its fee split fit in
+ * one transaction. The rewards wallet pays and owns it. Returns false when it can't afford it yet.
+ */
+export async function ensureLaunchTable(freeLamports: bigint) {
+  const conn = connection();
+  const rewards = rewardsKeypair();
+  const wanted = await sharedLaunchAccounts();
+  let table = await launchTable();
+
+  if (!table) {
+    if (freeLamports < BigInt(LAUNCH_TABLE_LAMPORTS)) return false;
+    const slot = await conn.getSlot("finalized");
+    const [createIx, address] = AddressLookupTableProgram.createLookupTable({ authority: rewards.publicKey, payer: rewards.publicKey, recentSlot: slot });
+    await sendServerTransaction(rewards, [
+      createIx,
+      AddressLookupTableProgram.extendLookupTable({ authority: rewards.publicKey, payer: rewards.publicKey, lookupTable: address, addresses: wanted.slice(0, 20) }),
+    ]);
+    setLaunchTable(address.toBase58());
+    tableCache = null;
+    table = null;
+  }
+
+  const address = new PublicKey(getLaunchTable()!);
+  const current = new Set((table ?? (await launchTable()))?.state.addresses.map((key) => key.toBase58()) ?? wanted.slice(0, 20).map((key) => key.toBase58()));
+  const missing = wanted.filter((key) => !current.has(key.toBase58()));
+  for (let i = 0; i < missing.length; i += 20) {
+    await sendServerTransaction(rewards, [
+      AddressLookupTableProgram.extendLookupTable({ authority: rewards.publicKey, payer: rewards.publicKey, lookupTable: address, addresses: missing.slice(i, i + 20) }),
+    ]);
+    tableCache = null;
+  }
+  return true;
+}
+
+function compile(payer: PublicKey, blockhash: string, instructions: TransactionInstruction[], tables: AddressLookupTableAccount[]) {
   const message = new TransactionMessage({ payerKey: payer, recentBlockhash: blockhash, instructions }).compileToV0Message(tables);
   return new VersionedTransaction(message);
 }
@@ -122,38 +212,52 @@ function fits(tx: VersionedTransaction) {
   }
 }
 
+export class LaunchesPausedError extends Error {
+  constructor() {
+    super("Launches open in a few minutes while ARCADES finishes a one-time setup. Try again soon.");
+  }
+}
+
 /**
- * Returns one transaction when everything fits (always without a dev buy, or with a
- * dev buy when LAUNCH_LOOKUP_TABLE is set). Otherwise the dev buy goes in a second
- * transaction that the wallet signs right after the create lands.
+ * Builds the launch, already signed by the mint and the creator's fee wallet (for the
+ * split). One transaction when the dev buy fits, otherwise the dev buy follows in a second.
  */
 export async function buildLaunchTransaction(input: {
   launcher: PublicKey;
-  creatorWallet: PublicKey;
+  creatorWallet: Keypair;
   name: string;
   symbol: string;
   uri: string;
   devBuySol: number;
 }) {
+  const conn = connection();
   const mint = Keypair.generate();
-  const { create, buy, extra } = await launchInstructions({ ...input, mint: mint.publicKey });
-  const [{ blockhash, lastValidBlockHeight }, table] = await Promise.all([
-    connection().getLatestBlockhash("confirmed"),
-    launchLookupTable(),
+  const rewards = rewardsAddress();
+  const [{ create, buy }, { blockhash, lastValidBlockHeight }, table, rewardsBalance, rent] = await Promise.all([
+    launchInstructions({ ...input, creatorWallet: input.creatorWallet.publicKey, rewards, mint: mint.publicKey }),
+    conn.getLatestBlockhash("confirmed"),
+    launchTable(),
+    conn.getBalance(rewards).catch(() => 0),
+    conn.getMinimumBalanceForRentExemption(0),
   ]);
-  const tables = table ? [table] : [];
+  if (!table) throw new LaunchesPausedError();
+  const tables = [table];
+
+  // The rewards wallet must exist before it can be named a shareholder.
+  if (rewardsBalance < rent) {
+    create.splice(1, 0, SystemProgram.transfer({ fromPubkey: input.launcher, toPubkey: rewards, lamports: rent - rewardsBalance }));
+  }
 
   let transactions: VersionedTransaction[];
-  const single = compile(input.launcher, blockhash, [...computeBudget(buy.length ? 400_000 : 250_000), ...create, ...buy, ...extra], tables);
+  const single = compile(input.launcher, blockhash, [...computeBudget(buy.length ? 500_000 : 350_000), ...create, ...buy], tables);
   if (fits(single)) {
     transactions = [single];
   } else {
-    transactions = [
-      compile(input.launcher, blockhash, [...computeBudget(250_000), ...create, ...extra], tables),
-      compile(input.launcher, blockhash, [...computeBudget(200_000), ...buy], tables),
-    ];
+    const first = compile(input.launcher, blockhash, [...computeBudget(350_000), ...create], tables);
+    if (!fits(first)) throw new Error("Name or link too long to fit the launch. Shorten the name.");
+    transactions = [first, compile(input.launcher, blockhash, [...computeBudget(200_000), ...buy], tables)];
   }
-  transactions[0].sign([mint]);
+  transactions[0].sign([mint, input.creatorWallet]);
 
   return {
     mint: mint.publicKey.toBase58(),
