@@ -27,6 +27,7 @@ export default async function AnalyticsPage() {
   const feesUsd = usd(feesLamports);
 
   const volume24h = tokens.reduce((sum, token) => sum + (token.volume24hUsd ?? 0), 0);
+  const totalVolume = Math.max(feesUsd / CREATOR_FEE_RATE, volume24h);
   const marketCap = tokens.reduce((sum, token) => sum + (token.marketCapUsd ?? 0), 0);
   const creators = new Set(records.map((token) => token.creatorKey)).size;
   const graduated = tokens.filter((token) => token.graduated).length;
@@ -57,7 +58,7 @@ export default async function AnalyticsPage() {
         </div>
 
         <div className="stats stats--big">
-          <div className="stat"><span>Total volume</span><b>{formatUsd(feesUsd / CREATOR_FEE_RATE)}</b></div>
+          <div className="stat"><span>Total volume</span><b>{formatUsd(totalVolume)}</b></div>
           <div className="stat"><span>Coins launched</span><b>{records.length}</b></div>
           <div className="stat"><span>Fees generated</span><b>{formatUsd(feesUsd)}</b></div>
           <div className="stat"><span>Gift cards sent</span><b>{formatUsd(sentUsd)}</b></div>
