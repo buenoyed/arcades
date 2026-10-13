@@ -181,7 +181,10 @@ export default async function Home() {
           <p className="end__press">PRESS START</p>
         </div>
         <footer className="foot wrap">
-          <span>© ARCADES · BUILT ON PUMP.FUN</span>
+          <span className="row" style={{ gap: "1rem" }}>
+            <span>© ARCADES · BUILT ON PUMP.FUN</span>
+            {TOKEN_CA && <Copy value={TOKEN_CA} label="CA" />}
+          </span>
           <span className="row" style={{ gap: "1.2rem" }}>
             <Link href="/docs">DOCS</Link>
             <a href="https://sketchfab.com/3d-models/sony-psp-dca89d10ec304d0cab76837750df7761" target="_blank" rel="noreferrer">
