@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CoinCard } from "@/components/coin-card";
 import { Copy } from "@/components/copy";
+import { MadeBy } from "@/components/footer";
 import { Intro } from "@/components/intro/intro";
 import { TOKEN_CA } from "@/lib/env";
 import { ProviderLogo } from "@/components/logo";
@@ -173,11 +174,10 @@ export default async function Home() {
             <Link href="/launch" className="btn btn--lg">Launch a coin</Link>
             <Link href="/claim" className="btn btn--lg btn--ghost">Claim fees</Link>
           </div>
-          {TOKEN_CA && (
-            <div className="end__ca" data-reveal>
-              <Copy value={TOKEN_CA} label="CA" full />
-            </div>
-          )}
+          <div className="end__ca" data-reveal>
+            {TOKEN_CA && <Copy value={TOKEN_CA} label="CA" full />}
+            <MadeBy />
+          </div>
           <p className="end__press">PRESS START</p>
         </div>
         <footer className="foot wrap">
