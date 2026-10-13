@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { OwnerClaim } from "@/components/claim-panel";
 import { Copy } from "@/components/copy";
+import { CARDS, cardForCreatorKey } from "@/lib/cards";
 import { creatorBalances } from "@/lib/claim";
 import { coinImage, creatorName, creatorPath, formatSol, formatUsd, shortAddress, timeAgo } from "@/lib/format";
 import { marketTokens } from "@/lib/markets";
@@ -51,16 +53,17 @@ export default async function CoinPage({ params, searchParams }: Props) {
 
   const [[token], fees, solUsd] = await Promise.all([
     marketTokens([record]),
-    creatorBalances(record.creatorWallet, record.split ? [record.mint] : []).catch(() => null),
+    creatorBalances(record.creatorWallet, [record]).catch(() => null),
     solPriceUsd().catch(() => 0),
   ]);
   const creator = token.creator;
   const meta = creator ? providerMeta(creator.provider) : null;
-  const pending = fees ? fees.curveLamports + fees.ammLamports + fees.walletLamports + fees.pendingSplitLamports : null;
+  const pending = fees ? fees.claimableLamports + fees.pendingSplitLamports : null;
   const pool = getPool(record.mint);
   const poolUsd = (Number(pool?.lamports ?? 0) / 1e9) * solUsd;
   const totalUsd = (Number(pool?.totalLamports ?? 0) / 1e9) * solUsd;
   const cardWallet = existingCoinRewardsAddress(record.mint);
+  const card = cardForCreatorKey(record.creatorKey);
   const winners = listRewards().filter((reward) => reward.mint === record.mint).slice(0, 5);
 
   return (
@@ -134,51 +137,60 @@ export default async function CoinPage({ params, searchParams }: Props) {
                 <div className="kv"><span>Launched by</span><Copy value={token.launcher} /></div>
               </div>
               <p className="hint" style={{ margin: 0 }}>
-                Half of this coin&apos;s creator fees go to a wallet made only for {creatorName(creator)}. Nobody else can
-                withdraw them, the launcher included.
+                {card ? "Half" : "All"} of this coin&apos;s creator fees go to a wallet made only for {creatorName(creator)}.
+                Nobody else can withdraw them, the launcher included.
               </p>
-              {creator && (
-                <Link href="/claim" className="btn btn--block">
-                  Are you {creatorName(creator)}? Claim
-                </Link>
-              )}
               {creator && <a className="link silk" href={creator.url} target="_blank" rel="noreferrer">View on {meta?.label} →</a>}
             </div>
 
+            {creator && <OwnerClaim creatorKey={creator.key} provider={creator.provider} name={creatorName(creator)} next={`/coin/${record.mint}`} />}
+
             <div className="panel stack">
               <span className="label" style={{ margin: 0 }}>Fee distribution</span>
-              {record.split ? (
+              {card && record.split ? (
                 <div>
                   <div className="kv"><span>Fee config</span><Copy value={record.split.config} /></div>
                   <div className="kv"><span>Status</span><span className="tag tag--ok">Locked</span></div>
                   <div className="kv"><span>{creatorName(creator)} (dev)</span><span>50%</span></div>
-                  <div className="kv"><span>Holder Steam cards</span><span>50%</span></div>
-                  {cardWallet && <div className="kv"><span>Steam card wallet (this coin only)</span><Copy value={cardWallet} /></div>}
+                  <div className="kv"><span>Holder {CARDS[card].label} cards</span><span>50%</span></div>
+                  {cardWallet && <div className="kv"><span>{CARDS[card].label} card wallet (this coin only)</span><Copy value={cardWallet} /></div>}
                 </div>
-              ) : (
+              ) : card ? (
                 <p className="dim" style={{ margin: 0, fontSize: ".85rem" }}>
                   This coin was launched before the 50/50 split. It switches on as soon as the coin is moved over.
                 </p>
+              ) : (
+                <div>
+                  <div className="kv"><span>{creatorName(creator)} (dev)</span><span>100%</span></div>
+                </div>
               )}
               <p className="hint" style={{ margin: 0 }}>
-                Set and locked in the launch transaction, so nobody can change it. The holder half collects in this
-                coin&apos;s own Steam card wallet. Whenever it covers a card, one random holder of{" "}
-                {MIN_HOLDING_TOKENS.toLocaleString("en-US")}+ ${token.symbol} wins it. Holding more raises your odds.
+                {card ? (
+                  <>
+                    Set and locked in the launch transaction, so nobody can change it. The holder half collects in this
+                    coin&apos;s own {CARDS[card].label} card wallet. Whenever it covers a {CARDS[card].name}, one random holder of{" "}
+                    {MIN_HOLDING_TOKENS.toLocaleString("en-US")}+ ${token.symbol} wins it. Holding more raises your odds.
+                  </>
+                ) : (
+                  <>Holder gift cards are for Steam and Roblox coins only. Every creator fee from this coin goes to {creatorName(creator)}.</>
+                )}
               </p>
             </div>
 
-            <div className="panel stack">
-              <span className="label" style={{ margin: 0 }}>Holder rewards</span>
-              <div className="kv"><span>Next card prize money</span><span>{formatUsd(poolUsd)}</span></div>
-              <div className="kv"><span>Collected for holders ever</span><span>{formatUsd(totalUsd)}</span></div>
-              {winners.map((reward) => (
-                <div key={reward.id} className="kv">
-                  <span>{shortAddress(reward.winner)} · {timeAgo(reward.createdAt)}</span>
-                  <span>{formatUsd(reward.valueUsd)}</span>
-                </div>
-              ))}
-              <Link href="/rewards" className="btn btn--ghost btn--block">See my odds</Link>
-            </div>
+            {card && (
+              <div className="panel stack">
+                <span className="label" style={{ margin: 0 }}>Holder rewards · {CARDS[card].name}s</span>
+                <div className="kv"><span>Next card prize money</span><span>{formatUsd(poolUsd)}</span></div>
+                <div className="kv"><span>Collected for holders ever</span><span>{formatUsd(totalUsd)}</span></div>
+                {winners.map((reward) => (
+                  <div key={reward.id} className="kv">
+                    <span>{shortAddress(reward.winner)} · {timeAgo(reward.createdAt)}</span>
+                    <span>{formatUsd(reward.valueUsd)}</span>
+                  </div>
+                ))}
+                <Link href="/rewards" className="btn btn--ghost btn--block">See my odds</Link>
+              </div>
+            )}
           </aside>
         </div>
       </div>

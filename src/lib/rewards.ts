@@ -1,6 +1,15 @@
 import { createHash } from "crypto";
 import { PublicKey, SystemProgram } from "@solana/web3.js";
-import { bitrefillConfigured, createSolInvoice, denominations, giftCardProduct, invoiceStatus, orderRedemption } from "@/lib/bitrefill";
+import {
+  bitrefillConfigured,
+  createSolInvoice,
+  denominations,
+  giftCardProduct,
+  invoiceStatus,
+  orderRedemption,
+  type Denomination,
+} from "@/lib/bitrefill";
+import { cardForCreatorKey, type CardKind } from "@/lib/cards";
 import { encryptSecret } from "@/lib/crypto";
 import { MIN_HOLDING_TOKENS, REWARDS_ROUND_MINUTES as ROUND_MINUTES, rpcUrl } from "@/lib/env";
 import { ensureLaunchTable, verifyLaunched } from "@/lib/launch";
@@ -12,6 +21,7 @@ import {
   coinRewardsKeypair,
   distributeSplit,
   existingCoinRewardsAddress,
+  forwardToCreator,
   platformKeypair,
   sendServerTransaction,
   setupSplit,
@@ -137,20 +147,27 @@ async function platformLamports() {
 
 async function ensureSplits() {
   for (const token of listTokens()) {
-    if (token.split) continue;
+    if (token.split || !cardForCreatorKey(token.creatorKey)) continue;
     const needed = BigInt(SPLIT_SETUP_LAMPORTS + COIN_WALLET_SEED_LAMPORTS) + 50_000n;
     if (!token.splitPrefunded && (await platformLamports()) < needed) continue;
     await setupSplit(token).catch((error) => console.error("split setup failed", token.mint, error instanceof Error ? error.message : error));
   }
 }
 
-/** Pays out each coin's split into its own rewards wallet and records the prize money there. */
+/**
+ * Pays out each coin's split into its own rewards wallet and records the prize money there.
+ * Older coins outside Steam and Roblox pass that half on to their creator instead.
+ */
 async function distributeAll() {
   const conn = connection();
   for (const token of listTokens()) {
     if (!token.split) continue;
     try {
       const received = await distributeSplit(token.mint, MIN_DISTRIBUTE_LAMPORTS);
+      if (!cardForCreatorKey(token.creatorKey)) {
+        await forwardToCreator(token, MIN_DISTRIBUTE_LAMPORTS);
+        continue;
+      }
       const balance = BigInt(await conn.getBalance(coinRewardsKeypair(token.mint).publicKey, "confirmed"));
       recordPool(token.mint, balance - COIN_WALLET_RESERVE_LAMPORTS, received);
     } catch (error) {
@@ -199,10 +216,16 @@ const currentTickets = new Map<string, { list: Ticket[]; total: bigint }>();
 async function drawAll() {
   const conn = connection();
   const live = bitrefillConfigured();
-  const [cards, solUsd] = live ? await Promise.all([denominations(), solPriceUsd()]) : [[], 0];
+  const solUsd = live ? await solPriceUsd() : 0;
+  const menus = new Map<CardKind, Denomination[]>();
+  const menu = async (kind: CardKind) => {
+    if (!menus.has(kind)) menus.set(kind, await denominations(kind));
+    return menus.get(kind)!;
+  };
 
   for (const token of listTokens()) {
-    if (!token.split) continue;
+    const kind = cardForCreatorKey(token.creatorKey);
+    if (!token.split || !kind) continue;
     try {
       const now = await eligibleHolders(token);
       const previous = snapshots.get(token.mint);
@@ -212,7 +235,9 @@ async function drawAll() {
       const list = tickets(now, previous, lastWinner);
       const total = list.reduce((sum, item) => sum + item.weight, 0n);
       currentTickets.set(token.mint, { list, total });
-      if (!live || !cards.length || !solUsd || !list.length) continue;
+      if (!live || !solUsd || !list.length) continue;
+      const cards = await menu(kind);
+      if (!cards.length) continue;
 
       const wallet = coinRewardsKeypair(token.mint);
       const available = BigInt(await conn.getBalance(wallet.publicKey, "confirmed")) - COIN_WALLET_RESERVE_LAMPORTS;
@@ -220,7 +245,7 @@ async function drawAll() {
       const card = [...cards].reverse().find((item) => item.value * CARD_PRICE_BUFFER <= availableUsd);
       if (!card) continue;
 
-      const invoice = await createSolInvoice(card, wallet.publicKey.toBase58());
+      const invoice = await createSolInvoice(kind, card, wallet.publicKey.toBase58());
       const cost = invoice.lamports + PAYMENT_FEE_LAMPORTS;
       if (cost > available) continue;
 
@@ -238,7 +263,8 @@ async function drawAll() {
         odds: Number((winner.weight * 10_000n) / total) / 100,
         eligibleHolders: list.length,
         seed,
-        product: giftCardProduct(),
+        card: kind,
+        product: giftCardProduct(kind),
         valueUsd: card.value,
         invoiceId: invoice.id,
         orderId: invoice.orderId,
@@ -256,29 +282,42 @@ async function drawAll() {
   }
 }
 
-async function cardThresholdUsd() {
+/** The cheapest card of this kind plus Bitrefill's markup: what a coin's wallet needs before it draws. */
+export async function cardThresholdUsd(kind: CardKind) {
   if (!bitrefillConfigured()) return SMALLEST_CARD_USD * CARD_PRICE_BUFFER;
-  const cards = await denominations().catch(() => []);
+  const cards = await denominations(kind).catch(() => []);
   return (cards[0]?.value ?? SMALLEST_CARD_USD) * CARD_PRICE_BUFFER;
 }
 
 /** Public view for the rewards page: prize money per coin and recent draws (never the codes). */
 export async function rewardsOverview() {
-  const [solUsd, threshold] = await Promise.all([solPriceUsd().catch(() => 0), cardThresholdUsd()]);
+  const [solUsd, steamThreshold, robloxThreshold] = await Promise.all([
+    solPriceUsd().catch(() => 0),
+    cardThresholdUsd("steam"),
+    cardThresholdUsd("roblox"),
+  ]);
+  const thresholds: Record<CardKind, number> = { steam: steamThreshold, roblox: robloxThreshold };
   const pools = listPools();
   const usd = (lamports: string) => (Number(lamports) / 1e9) * solUsd;
   const coins = listTokens()
-    .filter((token) => token.split)
-    .map((token) => ({
-      mint: token.mint,
-      name: token.name,
-      symbol: token.symbol,
-      image: token.image,
-      wallet: existingCoinRewardsAddress(token.mint),
-      poolUsd: usd(pools[token.mint]?.lamports ?? "0"),
-      totalUsd: usd(pools[token.mint]?.totalLamports ?? "0"),
-      entrants: currentTickets.get(token.mint)?.list.length ?? null,
-    }))
+    .flatMap((token) => {
+      const card = cardForCreatorKey(token.creatorKey);
+      if (!token.split || !card) return [];
+      return [
+        {
+          mint: token.mint,
+          name: token.name,
+          symbol: token.symbol,
+          image: token.image,
+          card,
+          thresholdUsd: thresholds[card],
+          wallet: existingCoinRewardsAddress(token.mint),
+          poolUsd: usd(pools[token.mint]?.lamports ?? "0"),
+          totalUsd: usd(pools[token.mint]?.totalLamports ?? "0"),
+          entrants: currentTickets.get(token.mint)?.list.length ?? null,
+        },
+      ];
+    })
     .sort((a, b) => b.totalUsd - a.totalUsd);
   const draws = listRewards()
     .slice(0, 40)
@@ -286,6 +325,7 @@ export async function rewardsOverview() {
       id: reward.id,
       mint: reward.mint,
       symbol: reward.symbol,
+      card: reward.card ?? "steam",
       winner: reward.winner,
       odds: reward.odds ?? null,
       eligibleHolders: reward.eligibleHolders ?? null,
@@ -297,10 +337,9 @@ export async function rewardsOverview() {
   return {
     coins,
     draws,
-    cardThresholdUsd: threshold,
+    thresholds,
     minHolding: MIN_HOLDING_TOKENS,
     roundMinutes: ROUND_MINUTES,
-    product: giftCardProduct(),
     live: bitrefillConfigured(),
     lastRunAt: rewardsStatus().lastRunAt,
   };
@@ -312,9 +351,11 @@ export function walletRewards(wallet: string) {
   for (const [mint, { list, total }] of currentTickets) {
     const ticket = list.find((item) => item.owner === wallet);
     if (!ticket || total === 0n) continue;
+    const token = getToken(mint);
     coins.push({
       mint,
-      symbol: getToken(mint)?.symbol ?? "",
+      symbol: token?.symbol ?? "",
+      card: token ? cardForCreatorKey(token.creatorKey) : null,
       tokens: Number(ticket.held / TOKEN_UNIT),
       odds: Number((ticket.weight * 10_000n) / total) / 100,
       entrants: list.length,

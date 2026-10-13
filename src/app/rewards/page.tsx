@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Copy } from "@/components/copy";
 import { RewardsMine } from "@/components/rewards-mine";
+import { CARDS } from "@/lib/cards";
 import { coinImage, formatUsd, shortAddress, timeAgo } from "@/lib/format";
 import { rewardsOverview } from "@/lib/rewards";
 
@@ -13,6 +14,7 @@ const STATUS: Record<string, string> = { delivered: "Sent", pending: "Buying car
 export default async function RewardsPage() {
   const overview = await rewardsOverview();
   const minHolding = overview.minHolding.toLocaleString("en-US");
+  const cheapest = Math.min(overview.thresholds.steam, overview.thresholds.roblox);
   return (
     <section className="section">
       <div className="wrap stack" style={{ gap: "2.5rem" }}>
@@ -20,13 +22,15 @@ export default async function RewardsPage() {
           <div className="section__head">
             <div>
               <p className="kicker">FOR HOLDERS</p>
-              <h2>Steam gift card draws</h2>
+              <h2>Steam &amp; Roblox gift card draws</h2>
             </div>
           </div>
           <p className="dim" style={{ maxWidth: "72ch", marginTop: "-.5rem" }}>
-            Every coin launched on ARCADES splits its creator fees 50/50: half to the dev, half into that coin&apos;s own
-            Steam card wallet. Every {overview.roundMinutes} minutes, any coin whose wallet can cover a card (from{" "}
-            {formatUsd(overview.cardThresholdUsd)}) draws one random winner from wallets holding {minHolding}+ tokens.
+            Coins launched for a Steam game or Steam account split their creator fees 50/50: half to the dev, half into that
+            coin&apos;s own wallet for {CARDS.steam.name}s. Roblox coins do the same with {CARDS.roblox.name}s. Every{" "}
+            {overview.roundMinutes} minutes, any coin
+            whose wallet can cover a card (from {formatUsd(cheapest)}) draws one random winner from wallets holding{" "}
+            {minHolding}+ tokens.
           </p>
           <ul className="dim" style={{ maxWidth: "72ch", fontSize: ".9rem" }}>
             <li>Hold more and your odds go up, but not so much that whales take every card. Your odds grow with the square root of your bag, so 4x the tokens gives 2x the odds.</li>
@@ -50,6 +54,7 @@ export default async function RewardsPage() {
             <div className="tbl">
               <div className="tbl__row tbl__head">
                 <span>Coin</span>
+                <span>Card</span>
                 <span>Next card</span>
                 <span>Collected ever</span>
                 <span>Card wallet</span>
@@ -60,8 +65,9 @@ export default async function RewardsPage() {
                     {coin.image ? <img className="avatar" src={coinImage(coin.image)!} alt="" /> : <span className="avatar" />}
                     {coin.name} <span className="dim">${coin.symbol}</span>
                   </Link>
+                  <span className="dim">{CARDS[coin.card].label} USD</span>
                   <span>
-                    {formatUsd(coin.poolUsd)} <span className="dim">/ {formatUsd(overview.cardThresholdUsd)}</span>
+                    {formatUsd(coin.poolUsd)} <span className="dim">/ {formatUsd(coin.thresholdUsd)}</span>
                   </span>
                   <span className="dim">{formatUsd(coin.totalUsd)}</span>
                   <span>{coin.wallet ? <Copy value={coin.wallet} /> : "—"}</span>
@@ -74,7 +80,7 @@ export default async function RewardsPage() {
         <div className="stack">
           <p className="kicker">RECENT WINNERS</p>
           {overview.draws.length === 0 ? (
-            <p className="dim">No draws yet. The first happens when a coin&apos;s wallet reaches {formatUsd(overview.cardThresholdUsd)}.</p>
+            <p className="dim">No draws yet. The first happens when a coin&apos;s wallet reaches {formatUsd(cheapest)}.</p>
           ) : (
             <div className="tbl">
               <div className="tbl__row tbl__head">
@@ -90,7 +96,7 @@ export default async function RewardsPage() {
                     <span className="dim"> · {timeAgo(draw.createdAt)}</span>
                   </span>
                   <span>
-                    {formatUsd(draw.valueUsd)} Steam · <Link href={`/coin/${draw.mint}`}>${draw.symbol}</Link>
+                    {formatUsd(draw.valueUsd)} {CARDS[draw.card].label} · <Link href={`/coin/${draw.mint}`}>${draw.symbol}</Link>
                   </span>
                   <span className="dim">
                     {draw.odds !== null ? `${draw.odds}%` : "—"}

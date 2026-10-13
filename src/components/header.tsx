@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { AccountMenu } from "@/components/account-menu";
 import { useArcade } from "@/components/arcade";
 import { WalletButton } from "@/components/wallet-button";
 
@@ -52,6 +53,7 @@ export function Header() {
             </button>
           </span>
           {!home && <Link href="/launch" className="btn btn--sm hide-md">Launch a coin</Link>}
+          <AccountMenu />
           <WalletButton />
         </div>
       </div>

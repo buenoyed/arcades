@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { CoinCard } from "@/components/coin-card";
 import { coinImage, creatorName, formatPct, formatUsd, timeAgo } from "@/lib/format";
 import type { MarketToken } from "@/lib/markets";
-import { PROVIDERS, providerMeta } from "@/lib/providers";
+import { ACTIVE_PROVIDERS, providerMeta } from "@/lib/providers";
 import { ProviderLogo } from "@/components/logo";
 
 const SORTS = [
@@ -58,7 +58,7 @@ export function Markets() {
       </div>
       <div className="tabs">
         <button className="tab" aria-pressed={!provider} onClick={() => setProvider("")}>All</button>
-        {PROVIDERS.map((item) => (
+        {ACTIVE_PROVIDERS.map((item) => (
           <button key={item.id} className="tab" aria-pressed={provider === item.id} onClick={() => setProvider(item.id)}>
             <ProviderLogo id={item.id} size={16} /> {item.label}
           </button>

@@ -9,6 +9,7 @@ import {
 } from "@solana/web3.js";
 import { NATIVE_MINT } from "@solana/spl-token";
 import { PUMP_SDK, bondingCurvePda, canonicalPumpPoolPda, feeSharingConfigPda } from "@pump-fun/pump-sdk";
+import { cardForCreatorKey } from "@/lib/cards";
 import { connection, pump } from "@/lib/solana";
 import { getToken, updateToken, type TokenRecord } from "@/lib/store";
 import { getOrCreateVault, readVault, unlockKeypair } from "@/lib/vault";
@@ -38,7 +39,7 @@ export function platformKeypair() {
 
 const coinVault = (mint: string) => `rewards:${mint}`;
 
-/** Each coin's own Steam card wallet: receives the holder 50% and pays for that coin's cards. */
+/** Each Steam or Roblox coin's own gift card wallet: receives the holder 50% and pays for that coin's cards. */
 export function coinRewardsAddress(mint: string) {
   return new PublicKey(getOrCreateVault(coinVault(mint)).walletAddress);
 }
@@ -92,6 +93,7 @@ export async function setupSplit(token: TokenRecord) {
     updateToken(token.mint, { split: { config: config.toBase58(), signature: token.split?.signature ?? "", at: new Date().toISOString() } });
     return getToken(token.mint);
   }
+  if (!cardForCreatorKey(token.creatorKey)) return token;
 
   const curveInfo = await conn.getAccountInfo(bondingCurvePda(mint), "confirmed");
   if (!curveInfo) throw new Error("Bonding curve not found.");
@@ -148,4 +150,20 @@ export async function distributeSplit(mint: string, minLamports: number) {
   await sendServerTransaction(wallet, [...budget(400_000), ...instructions]);
   const after = BigInt(await conn.getBalance(wallet.publicKey, "confirmed"));
   return after > before ? after - before : 0n;
+}
+
+/**
+ * Coins outside Steam and Roblox have no holder cards, but older ones already have a locked
+ * split. Their rewards wallet passes its half on to the creator's fee wallet, so the creator gets 100%.
+ */
+export async function forwardToCreator(token: TokenRecord, minLamports: number) {
+  const conn = connection();
+  const wallet = coinRewardsKeypair(token.mint);
+  const balance = BigInt(await conn.getBalance(wallet.publicKey, "confirmed"));
+  const amount = balance - COIN_WALLET_RESERVE_LAMPORTS;
+  if (amount < BigInt(minLamports)) return 0n;
+  await sendServerTransaction(wallet, [
+    SystemProgram.transfer({ fromPubkey: wallet.publicKey, toPubkey: new PublicKey(token.creatorWallet), lamports: amount }),
+  ]);
+  return amount;
 }

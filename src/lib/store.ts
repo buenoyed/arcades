@@ -1,6 +1,7 @@
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, writeSync } from "fs";
 import { dirname, resolve } from "path";
 import { randomUUID } from "crypto";
+import type { CardKind } from "@/lib/cards";
 
 export type CreatorRecord = {
   key: string;
@@ -33,7 +34,7 @@ export type TokenRecord = {
   telegram: string | null;
   website: string | null;
   createdAt: string;
-  /** Set once the coin's locked 50/50 pump.fun fee split is live. */
+  /** Set once the coin's locked 50/50 pump.fun fee split is live. Only Steam and Roblox coins get one. */
   split?: { config: string; signature: string; at: string } | null;
   /** The launch transaction already sent the split's setup cost to the creator wallet. */
   splitPrefunded?: boolean;
@@ -71,6 +72,8 @@ export type RewardRecord = {
   eligibleHolders: number;
   /** Public randomness: finalized blockhash, mint and invoice id. */
   seed: string;
+  /** Missing on prizes drawn before Roblox cards existed, which were all Steam. */
+  card?: CardKind;
   product: string;
   valueUsd: number;
   invoiceId: string;

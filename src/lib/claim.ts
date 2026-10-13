@@ -15,18 +15,22 @@ import {
 } from "@solana/spl-token";
 import { feeSharingConfigPda } from "@pump-fun/pump-sdk";
 import { coinCreatorVaultAtaPda, coinCreatorVaultAuthorityPda } from "@pump-fun/pump-swap-sdk";
+import { cardForCreatorKey } from "@/lib/cards";
 import { connection, pump } from "@/lib/solana";
-import { CREATOR_SHARE_BPS } from "@/lib/split";
+import { COIN_WALLET_RESERVE_LAMPORTS, CREATOR_SHARE_BPS, existingCoinRewardsAddress } from "@/lib/split";
+import type { TokenRecord } from "@/lib/store";
 import { unlockKeypair } from "@/lib/vault";
 
 const TX_FEE = 5_000;
+/** Rent for a 0-byte account; always stays in the fee wallet. */
+const WALLET_RENT_LAMPORTS = 890_880;
 
 export type CreatorBalances = {
   curveLamports: number;
   ammLamports: number;
   walletLamports: number;
   claimableLamports: number;
-  /** The creator's half of fees still in fee-split vaults; paid into the fee wallet every payout round. */
+  /** The creator's share of fees still in fee-split vaults; paid into the fee wallet every payout round. */
   pendingSplitLamports: number;
 };
 
@@ -42,28 +46,32 @@ async function ammVaultLamports(creator: PublicKey) {
   return { exists: true, lamports: Number(balance?.value.amount ?? 0) };
 }
 
-export async function creatorBalances(walletAddress: string, splitMints: string[] = []): Promise<CreatorBalances> {
+/** The creator's share of a coin's split vault: half for Steam and Roblox coins, all of it for older coins whose holder half is forwarded. */
+async function pendingFromSplit(token: TokenRecord) {
+  const vault = await pump()
+    .getCreatorVaultBalance(feeSharingConfigPda(new PublicKey(token.mint)))
+    .then((value) => value.toNumber())
+    .catch(() => 0);
+  if (cardForCreatorKey(token.creatorKey)) return Math.floor((vault * CREATOR_SHARE_BPS) / 10_000);
+  const rewards = existingCoinRewardsAddress(token.mint);
+  const forwarding = rewards ? await connection().getBalance(new PublicKey(rewards)).catch(() => 0) : 0;
+  return vault + Math.max(0, forwarding - Number(COIN_WALLET_RESERVE_LAMPORTS));
+}
+
+export async function creatorBalances(walletAddress: string, tokens: TokenRecord[] = []): Promise<CreatorBalances> {
   const creator = new PublicKey(walletAddress);
   const [curve, amm, wallet, pending] = await Promise.all([
     pump().getCreatorVaultBalance(creator).then((value) => value.toNumber()).catch(() => 0),
     ammVaultLamports(creator).catch(() => ({ exists: false, lamports: 0 })),
     connection().getBalance(creator).catch(() => 0),
-    Promise.all(
-      splitMints.map((mint) =>
-        pump()
-          .getCreatorVaultBalance(feeSharingConfigPda(new PublicKey(mint)))
-          .then((value) => value.toNumber())
-          .catch(() => 0),
-      ),
-    ),
+    Promise.all(tokens.filter((token) => token.split).map(pendingFromSplit)),
   ]);
-  const pendingVaults = pending.reduce((sum, value) => sum + value, 0);
   return {
     curveLamports: curve,
     ammLamports: amm.lamports,
     walletLamports: wallet,
-    claimableLamports: curve + amm.lamports + wallet,
-    pendingSplitLamports: Math.floor((pendingVaults * CREATOR_SHARE_BPS) / 10_000),
+    claimableLamports: curve + amm.lamports + Math.max(0, wallet - WALLET_RENT_LAMPORTS),
+    pendingSplitLamports: pending.reduce((sum, value) => sum + value, 0),
   };
 }
 

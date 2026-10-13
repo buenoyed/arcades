@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { IdentityPicker, type PickedIdentity } from "@/components/identity-picker";
 import { useWallet } from "@/components/wallet";
+import { CARDS, cardForProvider } from "@/lib/cards";
 import { providerMeta } from "@/lib/providers";
 import { CREATOR_LAUNCH_FEE_SOL, MIN_HOLDING_TOKENS } from "@/lib/env";
 import { ProviderLogo } from "@/components/logo";
@@ -122,6 +123,7 @@ export function LaunchForm() {
   }
 
   const meta = identity ? providerMeta(identity.provider) : null;
+  const card = identity ? cardForProvider(identity.provider) : null;
 
   return (
     <form className="launch" onSubmit={submit}>
@@ -255,8 +257,10 @@ export function LaunchForm() {
               <span>{CREATOR_LAUNCH_FEE_SOL} SOL</span>
             </div>
             <div className="kv">
-              <span>Fee split (locked)</span>
-              <span>50% creator · 50% holder Steam cards</span>
+              <span>Fee split{card ? " (locked)" : ""}</span>
+              <span style={{ whiteSpace: "normal", textAlign: "right" }}>
+                {!identity ? "—" : card ? `50% creator · 50% holder ${CARDS[card].label} cards` : "100% creator"}
+              </span>
             </div>
           </div>
           {meta && <p className="hint" style={{ margin: 0 }}>{meta.proof}</p>}
@@ -271,9 +275,14 @@ export function LaunchForm() {
           </button>
           <p className="hint" style={{ margin: 0 }}>
             You pay pump.fun&apos;s network costs (about 0.02 SOL), a {CREATOR_LAUNCH_FEE_SOL} SOL launch fee that goes
-            straight to the creator&apos;s fee wallet, about 0.008 SOL to set up the fee split and the coin&apos;s Steam card wallet, and any dev buy. You never
-            get the creator fees: half go to the verified {meta?.label ?? "creator"} account, half buy Steam gift cards
-            for holders of {MIN_HOLDING_TOKENS.toLocaleString("en-US")}+ tokens.
+            straight to the creator&apos;s fee wallet
+            {card ? `, about 0.008 SOL to set up the fee split and the coin's ${CARDS[card].label} card wallet,` : ","} and any dev buy.
+            You never get the creator fees.{" "}
+            {card
+              ? `Half go to the verified ${meta?.label} account, half buy ${CARDS[card].name}s for holders of ${MIN_HOLDING_TOKENS.toLocaleString("en-US")}+ tokens.`
+              : identity
+                ? `All of them go to the verified ${meta?.label} account.`
+                : `Half go to the verified account, half buy Steam or Roblox gift cards for holders.`}
           </p>
         </div>
       </aside>

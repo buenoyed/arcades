@@ -1,6 +1,6 @@
 import { json, rateLimit } from "@/lib/api";
 import { searchIdentities } from "@/lib/identities";
-import { creatorKey, isProvider } from "@/lib/providers";
+import { creatorKey, isActiveProvider } from "@/lib/providers";
 import { getCreator } from "@/lib/store";
 
 export async function GET(request: Request) {
@@ -8,7 +8,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const provider = url.searchParams.get("provider") ?? "";
   const q = (url.searchParams.get("q") ?? "").slice(0, 200);
-  if (!isProvider(provider)) return json({ error: "Unknown platform." }, 400);
+  if (!isActiveProvider(provider)) return json({ error: "Unknown platform." }, 400);
   if (q.trim().length < 2) return json({ results: [] });
 
   try {

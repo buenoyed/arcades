@@ -1,4 +1,5 @@
 import { json } from "@/lib/api";
+import { cardForProvider } from "@/lib/cards";
 import { creatorBalances } from "@/lib/claim";
 import { getSessionIdentities } from "@/lib/session";
 import { claimsForCreator, getCreator, tokensForCreator } from "@/lib/store";
@@ -11,14 +12,16 @@ export async function GET() {
     identities.map(async (identity) => {
       const creator = getCreator(identity.key);
       if (!creator) return null;
-      const splitMints = tokensForCreator(identity.key).filter((token) => token.split).map((token) => token.mint);
-      const balances = await creatorBalances(creator.walletAddress, splitMints).catch(() => null);
+      const tokens = tokensForCreator(identity.key);
+      const balances = await creatorBalances(creator.walletAddress, tokens).catch(() => null);
       const claims = claimsForCreator(identity.key);
       return {
         creator,
+        card: cardForProvider(creator.provider),
         balances,
-        coins: tokensForCreator(identity.key).map(({ mint, name, symbol, image }) => ({ mint, name, symbol, image })),
+        coins: tokens.map(({ mint, name, symbol, image }) => ({ mint, name, symbol, image })),
         claimedLamports: claims.reduce((sum, item) => sum + Number(item.lamports), 0),
+        claims: claims.slice(0, 10).map(({ id, kind, destination, lamports, signature, createdAt }) => ({ id, kind, destination, lamports, signature, createdAt })),
       };
     }),
   );

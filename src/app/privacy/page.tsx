@@ -112,7 +112,7 @@ export default function PrivacyPage() {
           <ul>
             <li>the sign-in provider you choose, as part of its official login;</li>
             <li>Solana RPC providers and pump.fun, to send transactions and upload coin metadata to IPFS (which is public);</li>
-            <li>Bitrefill, to buy the Steam gift cards given to holders;</li>
+            <li>Bitrefill, to buy the Steam and Roblox gift cards given to holders;</li>
             <li>our hosting provider, which stores the service&apos;s data on our behalf;</li>
             <li>authorities, if required by law.</li>
           </ul>

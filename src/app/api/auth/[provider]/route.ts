@@ -25,7 +25,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ prov
   }
 
   if (provider === "steam") {
-    return NextResponse.redirect(`${appUrl()}/claim/steam`);
+    return NextResponse.redirect(`${appUrl()}/claim/steam?next=${encodeURIComponent(safeNext(next))}`);
   }
 
   if (provider === "steamuser") {

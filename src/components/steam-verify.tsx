@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { IdentityPicker, type PickedIdentity } from "@/components/identity-picker";
 
-export function SteamVerify() {
+export function SteamVerify({ next = "/claim" }: { next?: string }) {
   const router = useRouter();
   const [app, setApp] = useState<PickedIdentity | null>(null);
   const [apiKey, setApiKey] = useState("");
@@ -25,7 +25,8 @@ export function SteamVerify() {
       const data = (await res.json()) as { ok?: boolean; error?: string };
       if (!data.ok) throw new Error(data.error || "Verification failed.");
       setApiKey("");
-      router.push("/claim?linked=steam");
+      window.dispatchEvent(new Event("arcades:session"));
+      router.push(`${next}${next.includes("?") ? "&" : "?"}linked=steam`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Verification failed.");
     } finally {
@@ -38,7 +39,11 @@ export function SteamVerify() {
       <div className="stack" style={{ gap: "1.4rem" }}>
         <section className="panel">
           <span className="label">1 · Your game on Steam</span>
-          <IdentityPicker value={app} onChange={setApp} initialProvider="steam" />
+          <IdentityPicker value={app} onChange={setApp} only="steam" />
+          <p className="hint" style={{ marginBottom: 0 }}>
+            Claiming for a Steam profile, not a game?{" "}
+            <a className="link" href={`/api/auth/steamuser?next=${encodeURIComponent(next)}`}>Sign in through Steam</a> instead.
+          </p>
         </section>
         <section className="panel stack">
           <span className="label">2 · Steamworks publisher Web API key</span>

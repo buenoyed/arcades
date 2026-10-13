@@ -14,10 +14,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pro
   if (!creator) return json({ error: "No coins for this creator yet." }, 404);
   const [tokens, balances] = await Promise.all([
     marketTokens(tokensForCreator(key)),
-    creatorBalances(
-      creator.walletAddress,
-      tokensForCreator(key).filter((token) => token.split).map((token) => token.mint),
-    ).catch(() => null),
+    creatorBalances(creator.walletAddress, tokensForCreator(key)).catch(() => null),
   ]);
   const claims = claimsForCreator(key);
   const claimedLamports = claims.reduce((sum, item) => sum + Number(item.lamports), 0);

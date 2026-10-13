@@ -1,10 +1,11 @@
 import { PublicKey } from "@solana/web3.js";
 import { z } from "zod";
 import { errorMessage, json, rateLimit, requireOrigin } from "@/lib/api";
+import { cardForCreatorKey } from "@/lib/cards";
 import { ensureCreator, resolveForLaunch } from "@/lib/identities";
 import { buildLaunchTableSetup, buildLaunchTransaction, hasLaunchTable, LaunchesPausedError, MAX_DEV_BUY_SOL } from "@/lib/launch";
 import { uploadMetadata } from "@/lib/metadata";
-import { isProvider } from "@/lib/providers";
+import { isActiveProvider, isProvider } from "@/lib/providers";
 import { isAddress } from "@/lib/solana";
 import { savePending } from "@/lib/store";
 import { unlockKeypair } from "@/lib/vault";
@@ -53,7 +54,7 @@ export async function POST(request: Request) {
   const parsed = schema.safeParse(fields);
   if (!parsed.success) return json({ error: parsed.error.issues[0]?.message ?? "Check the form." }, 400);
   const input = parsed.data;
-  if (!isProvider(input.provider)) return json({ error: "Pick who the fees go to." }, 400);
+  if (!isActiveProvider(input.provider)) return json({ error: "Coins can only be launched for Steam or Roblox." }, 400);
 
   try {
     if (!(await hasLaunchTable())) {
@@ -73,9 +74,11 @@ export async function POST(request: Request) {
       website: input.website ?? identity.url,
     });
 
+    const holderRewards = Boolean(cardForCreatorKey(creator.key));
     const built = await buildLaunchTransaction({
       launcher: new PublicKey(input.launcher),
       creatorWallet: unlockKeypair(creator.key),
+      holderRewards,
       name: input.name,
       symbol: input.symbol,
       uri: metadata.uri,
@@ -95,7 +98,7 @@ export async function POST(request: Request) {
       twitter: input.twitter,
       telegram: input.telegram,
       website: input.website,
-      splitPrefunded: true,
+      splitPrefunded: holderRewards,
       expiresAt: Date.now() + 15 * 60_000,
     });
 

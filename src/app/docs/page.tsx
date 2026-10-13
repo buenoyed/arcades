@@ -3,7 +3,7 @@ import Link from "next/link";
 import { DocsNav, type DocGroup } from "@/components/docs-nav";
 import { ProviderLogo } from "@/components/logo";
 import { CREATOR_LAUNCH_FEE_SOL, MIN_HOLDING_TOKENS, REWARDS_ROUND_MINUTES } from "@/lib/env";
-import { PROVIDERS } from "@/lib/providers";
+import { ACTIVE_PROVIDERS } from "@/lib/providers";
 
 export const metadata: Metadata = { title: "Docs" };
 
@@ -23,10 +23,9 @@ export default function DocsPage() {
           <section id="overview">
             <h1>Overview</h1>
             <p>
-              ARCADES is a pump.fun launchpad for games. You launch a coin for a real Steam game, Steam account, itch.io dev,
-              Roblox creator, GitHub project, X account, Twitch streamer or YouTube channel. Half the coin&apos;s fees go to a
-              wallet made for that account, not a random address copied from a bio. The other half buys Steam gift cards
-              for its holders.
+              ARCADES is a pump.fun launchpad for games. You launch a coin for a real Steam game, Steam account or Roblox
+              creator. Half the coin&apos;s fees go to a wallet made for that account, not a random address copied from a bio.
+              The other half buys Steam USD or Roblox USD gift cards for its holders.
             </p>
             <div className="facts">
               <h4>Key facts</h4>
@@ -79,42 +78,45 @@ export default function DocsPage() {
               <tbody>
                 <tr><td>pump.fun network and account costs</td><td>about 0.02 SOL</td></tr>
                 <tr><td>Launch fee, paid to the creator&apos;s fee wallet</td><td>{CREATOR_LAUNCH_FEE_SOL} SOL</td></tr>
-                <tr><td>Fee split account on pump.fun (rent)</td><td>about 0.006 SOL</td></tr>
-                <tr><td>Opening the coin&apos;s Steam card wallet</td><td>0.002 SOL</td></tr>
+                <tr><td>Fee split account on pump.fun (rent), Steam and Roblox coins only</td><td>about 0.006 SOL</td></tr>
+                <tr><td>Opening the coin&apos;s gift card wallet, Steam and Roblox coins only</td><td>0.002 SOL</td></tr>
                 <tr><td>Dev buy</td><td>optional, your choice</td></tr>
               </tbody>
             </table>
             <h3>Where trading fees go</h3>
             <p>
-              pump.fun pays a creator fee on every trade, on the bonding curve and on PumpSwap after graduation. Every coin
-              launched on ARCADES uses pump.fun&apos;s fee sharing at a 50/50 split, set and locked inside the launch
-              transaction itself, before the first trade:
+              pump.fun pays a creator fee on every trade, on the bonding curve and on PumpSwap after graduation. Where it
+              goes depends on the platform the coin is for:
             </p>
             <table>
+              <thead>
+                <tr><th>Coin for</th><th>Creator fee wallet</th><th>Holders</th></tr>
+              </thead>
               <tbody>
-                <tr><td>Creator fee wallet (for example <code>steam:1145360</code>)</td><td>50%</td></tr>
-                <tr><td>Steam gift cards for holders</td><td>50%</td></tr>
+                <tr><td>Steam game or Steam account</td><td>50%</td><td>50% as Steam USD gift cards</td></tr>
+                <tr><td>Roblox creator</td><td>50%</td><td>50% as Roblox USD gift cards</td></tr>
               </tbody>
             </table>
             <p>
-              The split is locked, so nobody can change it later, ARCADES included. Every {REWARDS_ROUND_MINUTES} minutes we
-              pay out both halves. The creator&apos;s half waits in their fee wallet until they claim it. The holder half goes into
-              that coin&apos;s own Steam card wallet and is spent on gift cards automatically. ARCADES takes no cut.
+              The split uses pump.fun&apos;s fee sharing, set and locked inside the launch transaction before the first trade,
+              so nobody can change it later, ARCADES included. Every {REWARDS_ROUND_MINUTES} minutes we pay out both halves.
+              The creator&apos;s half waits in their fee wallet until they claim it. The holder half goes into that coin&apos;s own
+              gift card wallet and is spent on cards automatically. ARCADES takes no cut.
             </p>
           </section>
 
           <section id="rewards">
             <h2>Holder rewards</h2>
             <ol>
-              <li>Each coin has its own Steam card wallet. Every {REWARDS_ROUND_MINUTES} minutes the holder half of its fees is paid into it.</li>
-              <li>Once that wallet can cover a Steam gift card (about $5.60 for a $5 card plus fees), we buy one through Bitrefill.</li>
+              <li>Each Steam or Roblox coin has its own gift card wallet. Every {REWARDS_ROUND_MINUTES} minutes the holder half of its fees is paid into it.</li>
+              <li>Once that wallet can cover a card (about $5.60 for a $5 card plus fees), we buy one through Bitrefill: a Steam USD gift card for Steam coins, a Roblox USD gift card for Roblox coins.</li>
               <li>
                 One winner is drawn at random from every wallet holding at least{" "}
                 {MIN_HOLDING_TOKENS.toLocaleString("en-US")} of that coin.
               </li>
               <li>
                 Go to <Link className="link" href="/rewards">Rewards</Link> and connect your wallet to see your odds. If you
-                win, sign a message to see your code, then redeem it on Steam.
+                win, sign a message to see your code, then redeem it on Steam or at roblox.com/redeem.
               </li>
             </ol>
             <h3>How the odds work</h3>
@@ -128,7 +130,7 @@ export default function DocsPage() {
               <li>The last winner of a coin sits out that coin&apos;s next draw.</li>
               <li>The random seed is a finalized Solana blockhash, published with every draw.</li>
               <li>Liquidity pools, the creator&apos;s fee wallet and program accounts can&apos;t win.</li>
-              <li>Signing is free and sends no transaction. Cards are US-region Steam Wallet codes.</li>
+              <li>Signing is free and sends no transaction. Cards are US-region Steam Wallet codes or Roblox USD gift cards, which work worldwide.</li>
             </ul>
           </section>
 
@@ -139,7 +141,7 @@ export default function DocsPage() {
                 <tr><th>Platform</th><th>Who</th><th>How they prove it</th></tr>
               </thead>
               <tbody>
-                {PROVIDERS.map((item) => (
+                {ACTIVE_PROVIDERS.map((item) => (
                   <tr key={item.id}>
                     <td><span className="row" style={{ gap: ".45rem", flexWrap: "nowrap" }}><ProviderLogo id={item.id} size={16} /> {item.label}</span></td>
                     <td>{item.kind}</td>
@@ -159,10 +161,11 @@ export default function DocsPage() {
           <section id="claim">
             <h2>Claiming</h2>
             <ol>
-              <li>Go to <Link className="link" href="/claim">Claim</Link> and sign in with the account the coin was launched for.</li>
+              <li>Open your coin or your profile, or go to <Link className="link" href="/claim">Claim</Link>, and continue with the account the coin was launched for.</li>
               <li>Connect any Solana wallet. That&apos;s where the money goes.</li>
-              <li>Press Claim. One transaction pays your half of the fees, plus any launch fees, to your wallet. Claim whenever you like; nothing is sent automatically.</li>
+              <li>Press Claim. One transaction pays your share of the fees, plus any launch fees, to your wallet. A popup links to it on Solscan. Claim whenever you like; nothing is sent automatically.</li>
             </ol>
+            <p>Once signed in, your accounts show in the top right. Add several and disconnect any one there.</p>
             <p>The server co-signs only the transaction it built, so the payout can&apos;t be redirected.</p>
           </section>
 
@@ -181,7 +184,7 @@ export default function DocsPage() {
             <h2>FAQ</h2>
             <p><b>Can I launch a coin for a game I don&apos;t own?</b> Yes, as on pump.fun. You just can&apos;t take its fees. They wait for the real dev.</p>
             <p><b>What if the dev never claims?</b> The fees stay in that account&apos;s wallet and pump.fun vaults. No one else can withdraw them.</p>
-            <p><b>Does ARCADES take a cut?</b> No. Half the creator fees go to the creator and half to holders as Steam gift cards. pump.fun&apos;s normal protocol fees apply to trades.</p>
+            <p><b>Does ARCADES take a cut?</b> No. Creator fees go to the creator, split 50/50 with holders as gift cards on Steam and Roblox coins. pump.fun&apos;s normal protocol fees apply to trades.</p>
             <p><b>I hold 100,000 tokens. Why no card yet?</b> It&apos;s a draw, so not everyone wins every time. You stay in every draw while you hold, and busier coins draw more often.</p>
             <p><b>Is this financial advice?</b> No. Memecoins are extremely risky. Only use money you can lose.</p>
           </section>

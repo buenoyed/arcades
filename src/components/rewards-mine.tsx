@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Copy } from "@/components/copy";
 import { useWallet } from "@/components/wallet";
+import { CARDS, type CardKind } from "@/lib/cards";
 import { MIN_HOLDING_TOKENS, REWARDS_ROUND_MINUTES } from "@/lib/env";
 import { formatUsd, timeAgo } from "@/lib/format";
 import { rewardsMessage } from "@/lib/rewards-message";
@@ -13,6 +14,7 @@ type Prize = {
   id: string;
   mint: string;
   symbol: string;
+  card: CardKind;
   valueUsd: number;
   product: string;
   status: "pending" | "delivered" | "failed";
@@ -24,8 +26,6 @@ type Balance = {
   coins: Array<{ mint: string; symbol: string; tokens: number; odds: number; entrants: number }>;
   wins: number;
 };
-
-const REDEEM_URL = "https://store.steampowered.com/account/redeemwalletcode";
 
 export function RewardsMine() {
   const wallet = useWallet();
@@ -98,7 +98,7 @@ export function RewardsMine() {
           <p className="silk dim" style={{ margin: "0 0 .3rem" }}>Your odds in the next draws</p>
           {balance.coins.length === 0 ? (
             <p className="dim" style={{ margin: 0, fontSize: ".85rem" }}>
-              You&apos;re not in any draw yet. Hold {MIN_HOLDING_TOKENS.toLocaleString("en-US")}+ tokens of an ARCADES coin
+              You&apos;re not in any draw yet. Hold {MIN_HOLDING_TOKENS.toLocaleString("en-US")}+ tokens of a Steam or Roblox coin
               through one draw ({REWARDS_ROUND_MINUTES} minutes) to enter its next one.
             </p>
           ) : (
@@ -120,7 +120,7 @@ export function RewardsMine() {
       {prizes !== null &&
         (prizes.length === 0 ? (
           <p className="dim" style={{ margin: 0 }}>
-            No cards for this wallet yet. Hold at least 100,000 tokens of any ARCADES coin to enter its draws.
+            No cards for this wallet yet. Hold at least {MIN_HOLDING_TOKENS.toLocaleString("en-US")} tokens of any Steam or Roblox coin on ARCADES to enter its draws.
           </p>
         ) : (
           <div className="stack">
@@ -128,7 +128,7 @@ export function RewardsMine() {
               <div key={prize.id} className="prize">
                 <div className="row" style={{ justifyContent: "space-between" }}>
                   <span>
-                    <strong>{formatUsd(prize.valueUsd)} Steam gift card</strong>{" "}
+                    <strong>{formatUsd(prize.valueUsd)} {CARDS[prize.card].name}</strong>{" "}
                     <span className="dim">
                       from <Link href={`/coin/${prize.mint}`}>${prize.symbol}</Link> · {timeAgo(prize.createdAt)}
                     </span>
@@ -156,9 +156,9 @@ export function RewardsMine() {
                       </a>
                     )}
                     <div className="row">
-                      <a href={REDEEM_URL} target="_blank" rel="noreferrer" className="btn btn--sm">Redeem on Steam</a>
+                      <a href={CARDS[prize.card].redeemUrl} target="_blank" rel="noreferrer" className="btn btn--sm">{CARDS[prize.card].redeemLabel}</a>
                       <span className="hint" style={{ margin: 0 }}>
-                        {prize.redemption.instructions || "Paste the code into Steam's Redeem a Steam Gift Card page."}
+                        {prize.redemption.instructions || CARDS[prize.card].redeemHint}
                       </span>
                     </div>
                   </>

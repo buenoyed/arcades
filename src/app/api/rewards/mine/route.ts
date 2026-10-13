@@ -50,6 +50,7 @@ export async function POST(request: Request) {
       id: reward.id,
       mint: reward.mint,
       symbol: reward.symbol,
+      card: reward.card ?? "steam",
       valueUsd: reward.valueUsd,
       product: reward.product,
       status: reward.status,

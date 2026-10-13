@@ -68,12 +68,35 @@ export const PROVIDERS = [
 export type ProviderId = (typeof PROVIDERS)[number]["id"];
 export type Provider = (typeof PROVIDERS)[number];
 
+/**
+ * The platforms you can launch for. The rest stay defined so coins launched for them before
+ * still show up and their creators can still sign in and claim.
+ */
+const ACTIVE_IDS: readonly ProviderId[] = ["steam", "steamuser", "roblox"];
+export const ACTIVE_PROVIDERS = PROVIDERS.filter((item) => ACTIVE_IDS.includes(item.id));
+
+export function isActiveProvider(value: string): value is ProviderId {
+  return ACTIVE_IDS.some((id) => id === value);
+}
+
 export function isProvider(value: string): value is ProviderId {
   return PROVIDERS.some((item) => item.id === value);
 }
 
 export function providerMeta(id: string): Provider {
   return PROVIDERS.find((item) => item.id === id) ?? PROVIDERS[0];
+}
+
+/** Where "Continue with …" goes. Steam games verify with a Steamworks key instead of a login. */
+export function signInHref(provider: string, next = "/claim") {
+  const back = encodeURIComponent(next);
+  return provider === "steam" ? `/claim/steam?next=${back}` : `/api/auth/${provider}?next=${back}`;
+}
+
+export function signInLabel(provider: string) {
+  if (provider === "steam") return "Verify a Steam game";
+  if (provider === "steamuser") return "Continue with Steam";
+  return `Continue with ${providerMeta(provider).label}`;
 }
 
 export function creatorKey(provider: string, providerId: string) {

@@ -1,5 +1,5 @@
 import { json } from "@/lib/api";
-import { marketTokens } from "@/lib/markets";
+import { listedTokens, marketTokens } from "@/lib/markets";
 import { sweepPending } from "@/lib/sync";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +11,7 @@ export async function GET(request: Request) {
   const provider = url.searchParams.get("provider");
   const q = (url.searchParams.get("q") ?? "").trim().toLowerCase();
 
-  let tokens = await marketTokens();
+  let tokens = await marketTokens(listedTokens());
   if (provider) tokens = tokens.filter((item) => item.creator?.provider === provider);
   if (q) {
     tokens = tokens.filter((item) =>

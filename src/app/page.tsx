@@ -4,9 +4,8 @@ import { Copy } from "@/components/copy";
 import { Intro } from "@/components/intro/intro";
 import { TOKEN_CA } from "@/lib/env";
 import { ProviderLogo } from "@/components/logo";
-import { marketTokens } from "@/lib/markets";
-import { PROVIDERS } from "@/lib/providers";
-import { listTokens } from "@/lib/store";
+import { listedTokens, marketTokens } from "@/lib/markets";
+import { ACTIVE_PROVIDERS } from "@/lib/providers";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +14,7 @@ const MARQUEE = "LAUNCH A COIN ✦ EVERY TRADE = FEES ✦ FEES FUND THE GAME ✦
 const STEPS = [
   {
     title: "LAUNCH A COIN",
-    body: "Pick any game or dev on Steam, itch.io, Roblox, GitHub, X, Twitch or YouTube. It goes live on pump.fun.",
+    body: "Pick any Steam game, Steam player or Roblox creator. It goes live on pump.fun.",
     icon: "M7 1h2v1h1v2h1v5h1v1h1v3h-2v-1h-1v1H5v-1H4v1H2v-3h1V9h1V4h1V2h1V1h1zm0 4v2h2V5z",
   },
   {
@@ -36,7 +35,7 @@ const STEPS = [
 ];
 
 export default async function Home() {
-  const tokens = await marketTokens(listTokens().slice(0, 8)).catch(() => []);
+  const tokens = await marketTokens(listedTokens().slice(0, 8)).catch(() => []);
   return (
     <>
       <div id="boot" className="boot" role="status" aria-label="Loading" suppressHydrationWarning>
@@ -77,8 +76,9 @@ export default async function Home() {
             <div className="about__copy" data-reveal>
               <p>ARCADES is where games get funded by the people who play them, on pump.fun.</p>
               <p>
-                Launch a coin for any game, indie dev or streamer. Every trade pays creator fees into a wallet only the
-                real dev can claim. No permission needed to launch, and no way for anyone else to take the fees.
+                Launch a coin for any Steam game, Steam player or Roblox creator. Every trade pays creator fees into a
+                wallet only the real dev can claim, and buys Steam or Roblox gift cards for holders. No permission needed
+                to launch, and no way for anyone else to take the fees.
               </p>
               <p className="dim">&gt; build games. earn from every trade._</p>
               <div className="row">
@@ -94,7 +94,7 @@ export default async function Home() {
         <div className="marquee__track">
           {[0, 1].map((round) => (
             <span key={round}>
-              {PROVIDERS.map((item) => (
+              {ACTIVE_PROVIDERS.map((item) => (
                 <span className="marquee__item" key={item.id}>
                   <ProviderLogo id={item.id} size={28} /> {item.label.toUpperCase()} ✦
                 </span>
@@ -152,7 +152,7 @@ export default async function Home() {
           <p className="eyebrow" data-reveal>// select player</p>
           <h2 className="huge" data-reveal data-glitch="WHO GETS PAID">WHO GETS PAID</h2>
           <div className="players">
-            {PROVIDERS.map((item, index) => (
+            {ACTIVE_PROVIDERS.map((item, index) => (
               <Link href="/launch" className="player" data-reveal key={item.id}>
                 <span className="card__n">P{index + 1} · {item.kind.toUpperCase()}</span>
                 <ProviderLogo id={item.id} size={40} className="player__logo" />

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { PROVIDERS, providerMeta, type ProviderId } from "@/lib/providers";
+import { CARDS, cardForProvider } from "@/lib/cards";
+import { ACTIVE_PROVIDERS, providerMeta, type ProviderId } from "@/lib/providers";
 import { ProviderLogo } from "@/components/logo";
 
 export type PickedIdentity = {
@@ -20,18 +21,22 @@ export function IdentityPicker({
   value,
   onChange,
   initialProvider = "steam",
+  only,
 }: {
   value: PickedIdentity | null;
   onChange: (value: PickedIdentity | null) => void;
   initialProvider?: ProviderId;
+  /** Search one platform only, with no platform tabs. */
+  only?: ProviderId;
 }) {
-  const [provider, setProvider] = useState<ProviderId>(initialProvider);
+  const [provider, setProvider] = useState<ProviderId>(only ?? initialProvider);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PickedIdentity[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const seq = useRef(0);
   const meta = providerMeta(provider);
+  const card = cardForProvider(provider);
 
   useEffect(() => {
     const q = query.trim();
@@ -60,44 +65,49 @@ export function IdentityPicker({
 
   return (
     <div>
-      <div className="tabs" role="group" aria-label="Platform">
-        {PROVIDERS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className="tab"
-            aria-pressed={provider === item.id}
-            onClick={() => {
-              setProvider(item.id);
-              setResults([]);
-              onChange(null);
-            }}
-          >
-            <ProviderLogo id={item.id} size={16} /> {item.label}
-          </button>
-        ))}
-      </div>
-      <p className="hint" style={{ margin: ".6rem 0" }}>
-        {meta.blurb}
-        {provider === "steam" && (
-          <>
-            {" "}Backing a person instead?{" "}
+      {!only && (
+        <div className="tabs" role="group" aria-label="Platform">
+          {ACTIVE_PROVIDERS.map((item) => (
             <button
+              key={item.id}
               type="button"
-              className="link"
-              style={{ background: "none", border: 0, padding: 0, cursor: "pointer", font: "inherit" }}
+              className="tab"
+              aria-pressed={provider === item.id}
               onClick={() => {
-                setProvider("steamuser");
+                setProvider(item.id);
                 setResults([]);
                 onChange(null);
               }}
             >
-              Use Steam account
+              <ProviderLogo id={item.id} size={16} /> {item.label}
             </button>
-            .
-          </>
-        )}
-      </p>
+          ))}
+        </div>
+      )}
+      {!only && (
+        <p className="hint" style={{ margin: ".6rem 0" }}>
+          {meta.blurb}
+          {card && ` Half the fees buy ${CARDS[card].name}s for holders.`}
+          {provider === "steam" && (
+            <>
+              {" "}Backing a person instead?{" "}
+              <button
+                type="button"
+                className="link"
+                style={{ background: "none", border: 0, padding: 0, cursor: "pointer", font: "inherit" }}
+                onClick={() => {
+                  setProvider("steamuser");
+                  setResults([]);
+                  onChange(null);
+                }}
+              >
+                Use Steam account
+              </button>
+              .
+            </>
+          )}
+        </p>
+      )}
       <input
         className="input"
         placeholder={meta.placeholder}

@@ -58,15 +58,16 @@ function computeBudget(units: number) {
 }
 
 /**
- * The launch: create_v2 with the creator's fee wallet as creator, the launch fee, and the
- * locked 50/50 fee split, all in one instruction list so the coin never trades without it.
- * The dev buy (if any) trades against the sharing config's vault.
+ * The launch: create_v2 with the creator's fee wallet as creator and the launch fee. Steam and
+ * Roblox coins also get the locked 50/50 holder split in the same instruction list, so they never
+ * trade without it, and their dev buy trades against the sharing config's vault. Without
+ * `rewards`, the creator keeps 100% of fees.
  */
 export async function launchInstructions(input: {
   mint: PublicKey;
   launcher: PublicKey;
   creatorWallet: PublicKey;
-  rewards: PublicKey;
+  rewards: PublicKey | null;
   name: string;
   symbol: string;
   uri: string;
@@ -87,21 +88,25 @@ export async function launchInstructions(input: {
     SystemProgram.transfer({
       fromPubkey: input.launcher,
       toPubkey: input.creatorWallet,
-      lamports: Math.round(CREATOR_LAUNCH_FEE_SOL * LAMPORTS) + SPLIT_SETUP_LAMPORTS,
-    }),
-    SystemProgram.transfer({ fromPubkey: input.launcher, toPubkey: input.rewards, lamports: COIN_WALLET_SEED_LAMPORTS }),
-    await PUMP_SDK.createFeeSharingConfig({ creator: input.creatorWallet, mint: input.mint, pool: null }),
-    await PUMP_SDK.updateFeeShares({
-      authority: input.creatorWallet,
-      mint: input.mint,
-      currentShareholders: [input.creatorWallet],
-      newShareholders: [
-        { address: input.creatorWallet, shareBps: CREATOR_SHARE_BPS },
-        { address: input.rewards, shareBps: REWARDS_SHARE_BPS },
-      ],
-      bondingCurveComplete: false,
+      lamports: Math.round(CREATOR_LAUNCH_FEE_SOL * LAMPORTS) + (input.rewards ? SPLIT_SETUP_LAMPORTS : 0),
     }),
   ];
+  if (input.rewards) {
+    create.push(
+      SystemProgram.transfer({ fromPubkey: input.launcher, toPubkey: input.rewards, lamports: COIN_WALLET_SEED_LAMPORTS }),
+      await PUMP_SDK.createFeeSharingConfig({ creator: input.creatorWallet, mint: input.mint, pool: null }),
+      await PUMP_SDK.updateFeeShares({
+        authority: input.creatorWallet,
+        mint: input.mint,
+        currentShareholders: [input.creatorWallet],
+        newShareholders: [
+          { address: input.creatorWallet, shareBps: CREATOR_SHARE_BPS },
+          { address: input.rewards, shareBps: REWARDS_SHARE_BPS },
+        ],
+        bondingCurveComplete: false,
+      }),
+    );
+  }
 
   let buy: TransactionInstruction[] = [];
   if (devBuyLamports > 0) {
@@ -115,7 +120,7 @@ export async function launchInstructions(input: {
       await buyInstruction({
         global,
         mint: input.mint,
-        creator: feeSharingConfigPda(input.mint),
+        creator: input.rewards ? feeSharingConfigPda(input.mint) : input.creatorWallet,
         user: input.launcher,
         associatedUser,
         amount,
@@ -268,12 +273,13 @@ export class LaunchesPausedError extends Error {
 }
 
 /**
- * Builds the launch, already signed by the mint and the creator's fee wallet (for the
- * split). One transaction when the dev buy fits, otherwise the dev buy follows in a second.
+ * Builds the launch, already signed by the mint and, for holder-reward coins, the creator's fee
+ * wallet (for the split). One transaction when the dev buy fits, otherwise the dev buy follows in a second.
  */
 export async function buildLaunchTransaction(input: {
   launcher: PublicKey;
   creatorWallet: Keypair;
+  holderRewards: boolean;
   name: string;
   symbol: string;
   uri: string;
@@ -281,7 +287,7 @@ export async function buildLaunchTransaction(input: {
 }) {
   const conn = connection();
   const mint = Keypair.generate();
-  const rewards = coinRewardsAddress(mint.publicKey.toBase58());
+  const rewards = input.holderRewards ? coinRewardsAddress(mint.publicKey.toBase58()) : null;
   const [{ create, buy }, { blockhash, lastValidBlockHeight }, table] = await Promise.all([
     launchInstructions({ ...input, creatorWallet: input.creatorWallet.publicKey, rewards, mint: mint.publicKey }),
     conn.getLatestBlockhash("confirmed"),
@@ -299,7 +305,7 @@ export async function buildLaunchTransaction(input: {
     if (!fits(first)) throw new Error("Name or link too long to fit the launch. Shorten the name.");
     transactions = [first, compile(input.launcher, blockhash, [...computeBudget(200_000), ...buy], tables)];
   }
-  transactions[0].sign([mint, input.creatorWallet]);
+  transactions[0].sign(rewards ? [mint, input.creatorWallet] : [mint]);
 
   return {
     mint: mint.publicKey.toBase58(),

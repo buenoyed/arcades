@@ -1,11 +1,14 @@
+import type { CardKind } from "@/lib/cards";
+
 const BASE = "https://api.bitrefill.com/v2";
 
 export function bitrefillConfigured() {
   return Boolean(process.env.BITREFILL_API_KEY);
 }
 
-export function giftCardProduct() {
-  return process.env.BITREFILL_PRODUCT || "steam-usa";
+export function giftCardProduct(card: CardKind) {
+  if (card === "roblox") return process.env.BITREFILL_ROBLOX_PRODUCT || "roblox-usa";
+  return process.env.BITREFILL_STEAM_PRODUCT || process.env.BITREFILL_PRODUCT || "steam-usa";
 }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
@@ -26,12 +29,13 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 
 export type Denomination = { packageId: string | null; value: number };
 
-let productCache: { id: string; at: number; denominations: Denomination[] } | null = null;
+const productCache = new Map<string, { at: number; denominations: Denomination[] }>();
 
 /** Card values on offer, smallest first. Fixed packages when listed, otherwise $5 steps inside the range. */
-export async function denominations(): Promise<Denomination[]> {
-  const id = giftCardProduct();
-  if (productCache?.id === id && Date.now() - productCache.at < 6 * 3600_000) return productCache.denominations;
+export async function denominations(card: CardKind): Promise<Denomination[]> {
+  const id = giftCardProduct(card);
+  const cached = productCache.get(id);
+  if (cached && Date.now() - cached.at < 6 * 3600_000) return cached.denominations;
   const product = await call<{
     packages?: Array<{ package_id?: string; id?: string; value: number | string }>;
     range?: { min: number; max: number; step?: number };
@@ -44,7 +48,7 @@ export async function denominations(): Promise<Denomination[]> {
     for (let value = product.range.min; value <= Math.min(product.range.max, 100); value += step) list.push({ packageId: null, value });
   }
   list = list.sort((a, b) => a.value - b.value);
-  productCache = { id, at: Date.now(), denominations: list };
+  productCache.set(id, { at: Date.now(), denominations: list });
   return list;
 }
 
@@ -66,10 +70,11 @@ function solLamports(payment: Record<string, unknown>) {
 }
 
 /** Creates an unpaid invoice payable in SOL. Refunds go back to `refundAddress`. */
-export async function createSolInvoice(denomination: Denomination, refundAddress: string): Promise<SolInvoice> {
+export async function createSolInvoice(card: CardKind, denomination: Denomination, refundAddress: string): Promise<SolInvoice> {
+  const productId = giftCardProduct(card);
   const product = denomination.packageId
-    ? { product_id: giftCardProduct(), package_id: denomination.packageId, quantity: 1 }
-    : { product_id: giftCardProduct(), value: denomination.value, quantity: 1 };
+    ? { product_id: productId, package_id: denomination.packageId, quantity: 1 }
+    : { product_id: productId, value: denomination.value, quantity: 1 };
   const invoice = await call<{ id: string; payment?: Record<string, unknown>; orders?: Array<{ id: string }> }>("/invoices", {
     method: "POST",
     body: JSON.stringify({ products: [product], payment_method: "solana", refund_address: refundAddress }),
