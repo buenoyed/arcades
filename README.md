@@ -47,7 +47,7 @@ If a platform isn't configured, its button shows "isn't configured yet" and noth
 
 ## 3. Recommended
 
-- **Rewards wallet funding (required once).** The launch and its locked fee split only fit in one transaction with an address lookup table. The worker creates the table itself, paid by the rewards wallet, once that wallet holds about 0.01 SOL that isn't owed to holders. Until then, `/api/launch/prepare` answers "Launches open in a few minutes".
+- **Launch lookup table (automatic).** The launch and its locked fee split only fit in one transaction with an address lookup table owned by the rewards wallet. The very first launch creates it: the launcher approves a one-time setup transaction of about 0.004 SOL. The worker also creates it if the rewards wallet has spare SOL.
 - **Launch fee.** Every launch sends 0.01 SOL (`CREATOR_LAUNCH_FEE_SOL` in `src/lib/env.ts`) to the creator's fee wallet, claimable with their trading fees.
 - **Holder rewards.** Set `BITREFILL_API_KEY` (Bitrefill → Account → Developers) and optionally `BITREFILL_PRODUCT` (default `steam-usa`). Without the key, the holder half of fees still collects per coin and nothing is bought. Set `REWARDS_WORKER=off` to pause the worker.
   The rewards wallet (vault key `platform:rewards`, address shown on every coin page) pays network fees for payouts and gift cards. To move coins launched before the split existed, send it about 0.007 SOL per coin.

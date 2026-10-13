@@ -8,10 +8,11 @@ import { providerMeta } from "@/lib/providers";
 import { CREATOR_LAUNCH_FEE_SOL, MIN_HOLDING_TOKENS } from "@/lib/env";
 import { ProviderLogo } from "@/components/logo";
 
-type Stage = "idle" | "upload" | "sign" | "buy" | "confirm" | "done";
+type Stage = "idle" | "setup" | "upload" | "sign" | "buy" | "confirm" | "done";
 
 const STAGE_TEXT: Record<Stage, string> = {
   idle: "",
+  setup: "First launch on ARCADES: approve a one-time setup (about 0.004 SOL)…",
   upload: "Uploading image and building your coin…",
   sign: "Approve the transaction in your wallet…",
   buy: "Coin created. Approve the dev buy…",
@@ -72,30 +73,45 @@ export function LaunchForm() {
       form.set("website", website);
       form.set("devBuySol", devBuy || "0");
       form.set("image", image);
-      const prep = await fetch("/api/launch/prepare", { method: "POST", body: form });
-      const prepared = (await prep.json()) as { mint?: string; transactions?: string[]; error?: string };
-      if (!prep.ok || !prepared.transactions?.length || !prepared.mint) throw new Error(prepared.error || "Could not prepare the launch.");
+      type Prepared = { mint?: string; transactions?: string[]; setup?: { table: string; transaction: string }; error?: string };
+      const prepare = async () => {
+        const prep = await fetch("/api/launch/prepare", { method: "POST", body: form });
+        return { ok: prep.ok, data: (await prep.json()) as Prepared };
+      };
+      let { ok, data: prepared } = await prepare();
+      if (ok && prepared.setup) {
+        setStage("setup");
+        await wallet.send(prepared.setup.transaction);
+        const adopted = await fetch("/api/launch/table", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ table: prepared.setup.table }),
+        });
+        if (!adopted.ok) throw new Error(((await adopted.json().catch(() => ({}))) as { error?: string }).error || "Setup failed. Try again.");
+        setStage("upload");
+        ({ ok, data: prepared } = await prepare());
+      }
+      if (!ok || !prepared.transactions?.length || !prepared.mint) throw new Error(prepared.error || "Could not prepare the launch.");
 
       setStage("sign");
       const [createTx, ...followUps] = prepared.transactions;
       const signature = await wallet.send(createTx);
-      const followUpSignatures: string[] = [];
-      for (const tx of followUps) {
-        setStage("buy");
-        try {
-          followUpSignatures.push(await wallet.send(tx));
-        } catch {
-          setError("Your coin launched, but the dev buy didn't go through. You can buy it on pump.fun.");
-        }
-      }
 
       setStage("confirm");
       const confirm = await fetch("/api/launch/confirm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mint: prepared.mint, signature, followUps: followUpSignatures }),
+        body: JSON.stringify({ mint: prepared.mint, signature }),
       });
       const confirmed = (await confirm.json()) as { ok?: boolean; error?: string };
+      for (const tx of followUps) {
+        setStage("buy");
+        try {
+          await wallet.send(tx);
+        } catch {
+          setError("Your coin launched, but the dev buy didn't go through. You can buy it on pump.fun.");
+        }
+      }
       setStage("done");
       router.push(`/coin/${prepared.mint}${confirmed.ok ? "?new=1" : "?pending=1"}`);
     } catch (err) {

@@ -199,6 +199,45 @@ export async function ensureLaunchTable(freeLamports: bigint) {
   return true;
 }
 
+export async function hasLaunchTable() {
+  return Boolean(await launchTable());
+}
+
+/**
+ * First launch only: a transaction that creates the lookup table, paid by the launcher and
+ * owned by the rewards wallet (which co-signs here).
+ */
+export async function buildLaunchTableSetup(launcher: PublicKey) {
+  const conn = connection();
+  const rewards = rewardsKeypair();
+  const [wanted, slot, { blockhash }] = await Promise.all([sharedLaunchAccounts(), conn.getSlot("finalized"), conn.getLatestBlockhash("confirmed")]);
+  const [createIx, address] = AddressLookupTableProgram.createLookupTable({ authority: rewards.publicKey, payer: launcher, recentSlot: slot });
+  const extendIx = AddressLookupTableProgram.extendLookupTable({ authority: rewards.publicKey, payer: launcher, lookupTable: address, addresses: wanted });
+  const tx = compile(launcher, blockhash, [...computeBudget(60_000), createIx, extendIx], []);
+  tx.sign([rewards]);
+  return { table: address.toBase58(), transaction: Buffer.from(tx.serialize()).toString("base64") };
+}
+
+/** Records a launcher-created table once it's on-chain, owned by the rewards wallet and complete. */
+export async function adoptLaunchTable(address: string) {
+  if (await launchTable()) return true;
+  const wanted = await sharedLaunchAccounts();
+  for (let attempt = 0; attempt < 15; attempt += 1) {
+    const result = await connection().getAddressLookupTable(new PublicKey(address)).catch(() => null);
+    const table = result?.value;
+    if (table) {
+      const held = new Set(table.state.addresses.map((key) => key.toBase58()));
+      const ownedByUs = table.state.authority?.equals(rewardsAddress());
+      if (!ownedByUs || !wanted.every((key) => held.has(key.toBase58()))) return false;
+      setLaunchTable(address);
+      tableCache = null;
+      return true;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+  }
+  return false;
+}
+
 function compile(payer: PublicKey, blockhash: string, instructions: TransactionInstruction[], tables: AddressLookupTableAccount[]) {
   const message = new TransactionMessage({ payerKey: payer, recentBlockhash: blockhash, instructions }).compileToV0Message(tables);
   return new VersionedTransaction(message);

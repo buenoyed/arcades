@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CoinCard } from "@/components/coin-card";
-import { creatorName, formatPct, formatUsd, timeAgo } from "@/lib/format";
+import { coinImage, creatorName, formatPct, formatUsd, timeAgo } from "@/lib/format";
 import type { MarketToken } from "@/lib/markets";
 import { PROVIDERS, providerMeta } from "@/lib/providers";
 import { ProviderLogo } from "@/components/logo";
@@ -100,7 +100,7 @@ export function Markets() {
                 <tr key={token.mint}>
                   <td>
                     <Link href={`/coin/${token.mint}`} className="tcoin">
-                      {token.image ? <img src={token.image} alt="" /> : <span className="avatar" style={{ width: 36, height: 36 }} />}
+                      {token.image ? <img src={coinImage(token.image)!} alt="" /> : <span className="avatar" style={{ width: 36, height: 36 }} />}
                       <span>
                         <span className="silk">{token.name}</span>
                         <span className="dim" style={{ display: "block", fontSize: ".78rem" }}>${token.symbol}</span>

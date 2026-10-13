@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { RewardsMine } from "@/components/rewards-mine";
-import { formatUsd, shortAddress, timeAgo } from "@/lib/format";
+import { coinImage, formatUsd, shortAddress, timeAgo } from "@/lib/format";
 import { rewardsOverview } from "@/lib/rewards";
 
 export const metadata: Metadata = { title: "Holder rewards" };
@@ -52,7 +52,7 @@ export default async function RewardsPage() {
               {overview.coins.map((coin) => (
                 <Link key={coin.mint} href={`/coin/${coin.mint}`} className="tbl__row">
                   <span className="row" style={{ gap: ".5rem" }}>
-                    {coin.image ? <img className="avatar" src={coin.image} alt="" /> : <span className="avatar" />}
+                    {coin.image ? <img className="avatar" src={coinImage(coin.image)!} alt="" /> : <span className="avatar" />}
                     {coin.name} <span className="dim">${coin.symbol}</span>
                   </span>
                   <span>{formatUsd(coin.poolUsd)}</span>

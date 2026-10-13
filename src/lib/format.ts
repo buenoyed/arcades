@@ -42,6 +42,13 @@ export function creatorName(creator: { displayName?: string | null; handle: stri
   return creator.displayName || creator.handle;
 }
 
+/** Public IPFS gateways rate-limit hotlinked images, so coin images load from pump.fun's gateway. */
+export function coinImage(url: string | null | undefined) {
+  if (!url) return null;
+  const cid = url.match(/\/ipfs\/([^/?#]+)/)?.[1];
+  return cid ? `https://pump.mypinata.cloud/ipfs/${cid}` : url;
+}
+
 export function creatorPath(creator: { provider: string; providerId: string }) {
   return `/creator/${creator.provider}/${encodeURIComponent(creator.providerId)}`;
 }

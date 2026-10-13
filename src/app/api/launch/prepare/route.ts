@@ -2,7 +2,7 @@ import { PublicKey } from "@solana/web3.js";
 import { z } from "zod";
 import { errorMessage, json, rateLimit, requireOrigin } from "@/lib/api";
 import { ensureCreator, resolveForLaunch } from "@/lib/identities";
-import { buildLaunchTransaction, LaunchesPausedError, MAX_DEV_BUY_SOL } from "@/lib/launch";
+import { buildLaunchTableSetup, buildLaunchTransaction, hasLaunchTable, LaunchesPausedError, MAX_DEV_BUY_SOL } from "@/lib/launch";
 import { uploadMetadata } from "@/lib/metadata";
 import { isProvider } from "@/lib/providers";
 import { isAddress } from "@/lib/solana";
@@ -56,6 +56,9 @@ export async function POST(request: Request) {
   if (!isProvider(input.provider)) return json({ error: "Pick who the fees go to." }, 400);
 
   try {
+    if (!(await hasLaunchTable())) {
+      return json({ setup: await buildLaunchTableSetup(new PublicKey(input.launcher)) });
+    }
     const identity = await resolveForLaunch(input.provider, input.providerId, input.handle);
     if (!identity) return json({ error: "We couldn't find that account anymore. Search again." }, 404);
     const creator = ensureCreator(identity);

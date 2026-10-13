@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Copy } from "@/components/copy";
 import { creatorBalances } from "@/lib/claim";
-import { creatorName, creatorPath, formatSol, formatUsd, shortAddress, timeAgo } from "@/lib/format";
+import { coinImage, creatorName, creatorPath, formatSol, formatUsd, shortAddress, timeAgo } from "@/lib/format";
 import { marketTokens } from "@/lib/markets";
 import { providerMeta } from "@/lib/providers";
 import { MIN_HOLDING_TOKENS } from "@/lib/env";
@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: `${token.name} ($${token.symbol})`,
     description: token.description || `A coin funding ${token.creatorKey}`,
-    openGraph: { images: token.image ? [token.image] : ["/assets/img/dice.png"] },
+    openGraph: { images: token.image ? [coinImage(token.image)!] : ["/assets/img/dice.png"] },
   };
 }
 
@@ -68,7 +68,7 @@ export default async function CoinPage({ params, searchParams }: Props) {
         {query.new && <div className="notice notice--ok">Your coin is live on pump.fun. Share it, and every trade funds {creatorName(creator)}.</div>}
 
         <div className="coinhead">
-          {token.image && <img src={token.image} alt="" />}
+          {token.image && <img src={coinImage(token.image)!} alt="" />}
           <div className="grow" style={{ minWidth: 240 }}>
             <h1>{token.name}</h1>
             <div className="row">

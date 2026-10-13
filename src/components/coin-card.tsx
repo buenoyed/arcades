@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { creatorName, formatPct, formatUsd, timeAgo } from "@/lib/format";
+import { coinImage, creatorName, formatPct, formatUsd, timeAgo } from "@/lib/format";
 import { providerMeta } from "@/lib/providers";
 import type { MarketToken } from "@/lib/markets";
 import { ProviderLogo } from "@/components/logo";
@@ -9,7 +9,7 @@ export function CoinCard({ token }: { token: MarketToken }) {
   return (
     <Link href={`/coin/${token.mint}`} className="coin">
       <div className="coin__top">
-        {token.image ? <img className="coin__img" src={token.image} alt="" loading="lazy" /> : <div className="coin__img" />}
+        {token.image ? <img className="coin__img" src={coinImage(token.image)!} alt="" loading="lazy" /> : <div className="coin__img" />}
         <div style={{ minWidth: 0 }}>
           <h3 className="coin__name">{token.name}</h3>
           <div className="coin__sym">${token.symbol}</div>
