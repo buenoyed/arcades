@@ -11,7 +11,7 @@ import { providerMeta } from "@/lib/providers";
 import { MIN_HOLDING_TOKENS } from "@/lib/env";
 import { solPriceUsd } from "@/lib/solana";
 import { existingCoinRewardsAddress } from "@/lib/split";
-import { getPending, getPool, getToken, listRewards } from "@/lib/store";
+import { getPending, getPool, getToken, isHiddenMint, listRewards } from "@/lib/store";
 import { ProviderLogo } from "@/components/logo";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +20,7 @@ type Props = { params: Promise<{ mint: string }>; searchParams: Promise<{ new?: 
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { mint } = await params;
-  const token = getToken(mint);
+  const token = isHiddenMint(mint) ? null : getToken(mint);
   if (!token) return { title: "Coin" };
   return {
     title: `${token.name} ($${token.symbol})`,
@@ -32,6 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function CoinPage({ params, searchParams }: Props) {
   const { mint } = await params;
   const query = await searchParams;
+  if (isHiddenMint(mint)) notFound();
   const record = getToken(mint);
 
   if (!record) {

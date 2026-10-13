@@ -217,6 +217,21 @@ export function addToken(token: TokenRecord) {
   return token;
 }
 
+/** Coins hidden from every page and listing. Their fees still count toward the creator's balance. */
+const HIDDEN_MINTS = new Set([
+  "DM3S1mFRETxDvU7MM3fmDGPSnr1J2Vq1uM7A2Vm6FxwR",
+  "7NzNR9SPGexW6ZyByax5MmJ1LkqiitzpNTDi8nFpAuAa",
+  "Eue1tbPRnU5MA3okr6EDjkfzRTEKbFVXmdWeh8X4FYhA",
+]);
+
+export function isHiddenMint(mint: string) {
+  return HIDDEN_MINTS.has(mint);
+}
+
+export function visibleTokens(tokens: TokenRecord[]) {
+  return tokens.filter((token) => !HIDDEN_MINTS.has(token.mint));
+}
+
 export function getToken(mint: string) {
   return load().tokens.find((item) => item.mint === mint) ?? null;
 }

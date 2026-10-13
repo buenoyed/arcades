@@ -39,6 +39,7 @@ import {
   setRewardsStatus,
   takePending,
   updateReward,
+  visibleTokens,
   type TokenRecord,
 } from "@/lib/store";
 
@@ -300,7 +301,7 @@ export async function rewardsOverview() {
   const thresholds: Record<CardKind, number> = { steam: steamThreshold, roblox: robloxThreshold };
   const pools = listPools();
   const usd = (lamports: string) => (Number(lamports) / 1e9) * solUsd;
-  const coins = listTokens()
+  const coins = visibleTokens(listTokens())
     .flatMap((token) => {
       const card = cardForCreatorKey(token.creatorKey);
       if (!token.split || !card) return [];

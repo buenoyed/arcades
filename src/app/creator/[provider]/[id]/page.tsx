@@ -10,7 +10,7 @@ import { creatorBalances } from "@/lib/claim";
 import { creatorName, creatorPath, formatSol, formatUsd } from "@/lib/format";
 import { marketTokens } from "@/lib/markets";
 import { creatorKey, isProvider, providerMeta } from "@/lib/providers";
-import { claimsForCreator, getCreator, tokensForCreator } from "@/lib/store";
+import { claimsForCreator, getCreator, tokensForCreator, visibleTokens } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +33,7 @@ export default async function CreatorPage({ params }: Props) {
   const card = cardForProvider(provider);
   const records = tokensForCreator(key);
   const [tokens, balances] = await Promise.all([
-    marketTokens(records),
+    marketTokens(visibleTokens(records)),
     creatorBalances(creator.walletAddress, records).catch(() => null),
   ]);
   const claimed = claimsForCreator(key).reduce((sum, item) => sum + Number(item.lamports), 0);

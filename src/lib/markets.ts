@@ -1,5 +1,5 @@
 import { PUMP_SDK, bondingCurveMarketCap, bondingCurvePda } from "@pump-fun/pump-sdk";
-import { getCreator, listTokens, type CreatorRecord, type TokenRecord } from "@/lib/store";
+import { getCreator, listTokens, visibleTokens, type CreatorRecord, type TokenRecord } from "@/lib/store";
 import { isActiveProvider } from "@/lib/providers";
 import { LAMPORTS, connection, pump, solPriceUsd } from "@/lib/solana";
 
@@ -98,7 +98,7 @@ async function liveData(mints: string[]) {
 
 /** Coins shown on the home page and markets: Steam and Roblox only. Older coins still open by link. */
 export function listedTokens() {
-  return listTokens().filter((token) => isActiveProvider(token.creatorKey.slice(0, token.creatorKey.indexOf(":"))));
+  return visibleTokens(listTokens()).filter((token) => isActiveProvider(token.creatorKey.slice(0, token.creatorKey.indexOf(":"))));
 }
 
 function publicCreator(record: CreatorRecord | null) {
