@@ -179,7 +179,7 @@ export default async function Home() {
         <footer className="foot wrap">
           <span>© ARCADES · BUILT ON PUMP.FUN</span>
           <span className="row" style={{ gap: "1.2rem" }}>
-            {TOKEN_CA && <Copy value={TOKEN_CA} label="CA" full />}
+            <Copy value="jq4yKhqGNzWCQhgQYB89CDEYQYjLHGcvDy9WNJHpump" label="CA" full />
             <MadeBy />
             <Link href="/docs">DOCS</Link>
             <a href="#intro">↑ TOP</a>
