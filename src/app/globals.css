@@ -410,7 +410,7 @@ body.is-live .cue{opacity:1}
 .end__title{font-family:var(--f-px);font-weight:400;font-size:clamp(2.4rem,10vw,8rem);margin:1.5rem 0 .5rem;letter-spacing:.04em;text-shadow:0 0 30px rgba(255,255,255,.35)}
 .end__sub{font-family:var(--f-px);font-size:clamp(.8rem,2vw,1.4rem);margin:0 0 2.2rem;letter-spacing:.2em}
 .end__ca{margin-top:1.6rem;max-width:100%;display:flex;gap:.6rem 1rem;align-items:center;justify-content:center;flex-wrap:wrap}
-.madeby{font-size:.78rem;color:var(--dim);white-space:nowrap}
+.madeby{font-size:.55rem;color:var(--dim);white-space:nowrap}
 .madeby b{color:var(--fg);font-weight:700}
 .madeby:hover b{text-decoration:underline}
 .end__ca .copy{font-size:.78rem;padding:.45rem .7rem;background:rgba(0,0,0,.6);max-width:100%;overflow:hidden}
