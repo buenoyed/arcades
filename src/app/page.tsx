@@ -174,19 +174,14 @@ export default async function Home() {
             <Link href="/launch" className="btn btn--lg">Launch a coin</Link>
             <Link href="/claim" className="btn btn--lg btn--ghost">Claim fees</Link>
           </div>
-          <div className="end__ca" data-reveal>
-            {TOKEN_CA && <Copy value={TOKEN_CA} label="CA" full />}
-            <MadeBy />
-          </div>
           <p className="end__press">PRESS START</p>
         </div>
         <footer className="foot wrap">
           <span>© ARCADES · BUILT ON PUMP.FUN</span>
           <span className="row" style={{ gap: "1.2rem" }}>
+            {TOKEN_CA && <Copy value={TOKEN_CA} label="CA" full />}
+            <MadeBy />
             <Link href="/docs">DOCS</Link>
-            <a href="https://sketchfab.com/3d-models/sony-psp-dca89d10ec304d0cab76837750df7761" target="_blank" rel="noreferrer">
-              PSP MODEL: ILYA OSTROVSKY · CC BY 4.0
-            </a>
             <a href="#intro">↑ TOP</a>
           </span>
         </footer>
