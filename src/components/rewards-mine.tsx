@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Copy } from "@/components/copy";
 import { useWallet } from "@/components/wallet";
+import { MIN_HOLDING_TOKENS, REWARDS_ROUND_MINUTES } from "@/lib/env";
 import { formatUsd, timeAgo } from "@/lib/format";
 import { rewardsMessage } from "@/lib/rewards-message";
 
@@ -20,10 +21,8 @@ type Prize = {
 };
 
 type Balance = {
-  balanceUsd: number;
-  earnedUsd: number;
-  cardThresholdUsd: number;
-  coins: Array<{ mint: string; symbol: string; earnedUsd: number }>;
+  coins: Array<{ mint: string; symbol: string; tokens: number; odds: number; entrants: number }>;
+  wins: number;
 };
 
 const REDEEM_URL = "https://store.steampowered.com/account/redeemwalletcode";
@@ -96,24 +95,23 @@ export function RewardsMine() {
 
       {balance && (
         <div>
-          <div className="kv">
-            <span>Toward your next card</span>
-            <span>{formatUsd(balance.balanceUsd)} of {formatUsd(balance.cardThresholdUsd)}</span>
-          </div>
-          <div className="bar" aria-hidden style={{ margin: ".3rem 0 .6rem" }}>
-            <span style={{ width: `${Math.min(100, (balance.balanceUsd / balance.cardThresholdUsd) * 100)}%` }} />
-          </div>
-          <div className="kv"><span>Earned so far</span><span>{formatUsd(balance.earnedUsd)}</span></div>
-          {balance.coins.length > 0 && (
-            <div className="kv">
-              <span>From</span>
-              <span className="row" style={{ justifyContent: "flex-end" }}>
-                {balance.coins.slice(0, 5).map((coin) => (
-                  <Link key={coin.mint} href={`/coin/${coin.mint}`} className="tag">${coin.symbol} {formatUsd(coin.earnedUsd)}</Link>
-                ))}
-              </span>
-            </div>
+          <p className="silk dim" style={{ margin: "0 0 .3rem" }}>Your odds in the next draws</p>
+          {balance.coins.length === 0 ? (
+            <p className="dim" style={{ margin: 0, fontSize: ".85rem" }}>
+              You&apos;re not in any draw yet. Hold {MIN_HOLDING_TOKENS.toLocaleString("en-US")}+ tokens of an ARCADES coin
+              through one draw ({REWARDS_ROUND_MINUTES} minutes) to enter its next one.
+            </p>
+          ) : (
+            balance.coins.map((coin) => (
+              <div key={coin.mint} className="kv">
+                <span>
+                  <Link href={`/coin/${coin.mint}`}>${coin.symbol}</Link> · {coin.tokens.toLocaleString("en-US")} held
+                </span>
+                <span>{coin.odds}% of {coin.entrants}</span>
+              </div>
+            ))
           )}
+          {balance.wins > 0 && <div className="kv"><span>Cards won</span><span>{balance.wins}</span></div>}
         </div>
       )}
 
@@ -122,7 +120,7 @@ export function RewardsMine() {
       {prizes !== null &&
         (prizes.length === 0 ? (
           <p className="dim" style={{ margin: 0 }}>
-            No cards for this wallet yet. Hold at least 100,000 tokens of any ARCADES coin to get a share of every payout.
+            No cards for this wallet yet. Hold at least 100,000 tokens of any ARCADES coin to enter its draws.
           </p>
         ) : (
           <div className="stack">
@@ -140,7 +138,7 @@ export function RewardsMine() {
                   ) : prize.status === "pending" ? (
                     <span className="tag">Buying card…</span>
                   ) : (
-                    <span className="tag">Order failed, refunded to your balance</span>
+                    <span className="tag">Order failed, refunded to the coin&apos;s prize money</span>
                   )}
                 </div>
                 {prize.redemption && (

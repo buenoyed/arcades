@@ -271,7 +271,7 @@ export function LaunchForm() {
           </button>
           <p className="hint" style={{ margin: 0 }}>
             You pay pump.fun&apos;s network costs (about 0.02 SOL), a {CREATOR_LAUNCH_FEE_SOL} SOL launch fee that goes
-            straight to the creator&apos;s fee wallet, about 0.006 SOL to set up the fee split, and any dev buy. You never
+            straight to the creator&apos;s fee wallet, about 0.008 SOL to set up the fee split and the coin&apos;s Steam card wallet, and any dev buy. You never
             get the creator fees: half go to the verified {meta?.label ?? "creator"} account, half buy Steam gift cards
             for holders of {MIN_HOLDING_TOKENS.toLocaleString("en-US")}+ tokens.
           </p>

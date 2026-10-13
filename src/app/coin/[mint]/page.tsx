@@ -8,7 +8,7 @@ import { marketTokens } from "@/lib/markets";
 import { providerMeta } from "@/lib/providers";
 import { MIN_HOLDING_TOKENS } from "@/lib/env";
 import { solPriceUsd } from "@/lib/solana";
-import { rewardsAddress } from "@/lib/split";
+import { existingCoinRewardsAddress } from "@/lib/split";
 import { getPending, getPool, getToken, listRewards } from "@/lib/store";
 import { ProviderLogo } from "@/components/logo";
 
@@ -60,6 +60,7 @@ export default async function CoinPage({ params, searchParams }: Props) {
   const pool = getPool(record.mint);
   const poolUsd = (Number(pool?.lamports ?? 0) / 1e9) * solUsd;
   const totalUsd = (Number(pool?.totalLamports ?? 0) / 1e9) * solUsd;
+  const cardWallet = existingCoinRewardsAddress(record.mint);
   const winners = listRewards().filter((reward) => reward.mint === record.mint).slice(0, 5);
 
   return (
@@ -152,31 +153,31 @@ export default async function CoinPage({ params, searchParams }: Props) {
                   <div className="kv"><span>Status</span><span className="tag tag--ok">Locked</span></div>
                   <div className="kv"><span>{creatorName(creator)} (dev)</span><span>50%</span></div>
                   <div className="kv"><span>Holder Steam cards</span><span>50%</span></div>
+                  {cardWallet && <div className="kv"><span>Steam card wallet (this coin only)</span><Copy value={cardWallet} /></div>}
                 </div>
               ) : (
                 <p className="dim" style={{ margin: 0, fontSize: ".85rem" }}>
                   This coin was launched before the 50/50 split. It switches on as soon as the coin is moved over.
                 </p>
               )}
-              <div className="kv"><span>Rewards wallet</span><Copy value={rewardsAddress().toBase58()} /></div>
               <p className="hint" style={{ margin: 0 }}>
-                Set and locked in the launch transaction, so nobody can change it. Every 10 minutes the holder half is
-                shared by holdings between wallets with {MIN_HOLDING_TOKENS.toLocaleString("en-US")}+ ${token.symbol}, and
-                paid out as Steam gift cards.
+                Set and locked in the launch transaction, so nobody can change it. The holder half collects in this
+                coin&apos;s own Steam card wallet. Whenever it covers a card, one random holder of{" "}
+                {MIN_HOLDING_TOKENS.toLocaleString("en-US")}+ ${token.symbol} wins it. Holding more raises your odds.
               </p>
             </div>
 
             <div className="panel stack">
               <span className="label" style={{ margin: 0 }}>Holder rewards</span>
-              <div className="kv"><span>Waiting to be shared</span><span>{formatUsd(poolUsd)}</span></div>
-              <div className="kv"><span>Paid to holders ever</span><span>{formatUsd(totalUsd)}</span></div>
+              <div className="kv"><span>Next card prize money</span><span>{formatUsd(poolUsd)}</span></div>
+              <div className="kv"><span>Collected for holders ever</span><span>{formatUsd(totalUsd)}</span></div>
               {winners.map((reward) => (
                 <div key={reward.id} className="kv">
                   <span>{shortAddress(reward.winner)} · {timeAgo(reward.createdAt)}</span>
                   <span>{formatUsd(reward.valueUsd)}</span>
                 </div>
               ))}
-              <Link href="/rewards" className="btn btn--ghost btn--block">See my balance</Link>
+              <Link href="/rewards" className="btn btn--ghost btn--block">See my odds</Link>
             </div>
           </aside>
         </div>

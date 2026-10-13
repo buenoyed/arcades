@@ -55,27 +55,22 @@ export type ClaimRecord = {
 };
 
 export type RewardPool = {
-  /** Lamports received for this coin's holders and not yet spent on a gift card. */
+  /** Prize money in the coin's rewards wallet now (balance minus its reserve). */
   lamports: string;
   totalLamports: string;
   updatedAt: string;
 };
 
-/** A holder's pro-rata share of reward pools, waiting to become a gift card. */
-export type HolderCredit = {
-  lamports: string;
-  earnedLamports: string;
-  /** Lamports ever earned per coin. */
-  byMint: Record<string, string>;
-  updatedAt: string;
-};
-
 export type RewardRecord = {
   id: string;
-  /** The coin that earned this wallet the most toward the card. */
   mint: string;
   symbol: string;
   winner: string;
+  /** The winner's chance in this draw, in percent. */
+  odds: number;
+  eligibleHolders: number;
+  /** Public randomness: finalized blockhash, mint and invoice id. */
+  seed: string;
   product: string;
   valueUsd: number;
   invoiceId: string;
@@ -101,7 +96,6 @@ type Data = {
   pools: Record<string, RewardPool>;
   rewards: RewardRecord[];
   rewardsStatus: RewardsStatus;
-  credits: Record<string, HolderCredit>;
   launchTable: string | null;
 };
 
@@ -113,7 +107,6 @@ const EMPTY: Data = {
   pools: {},
   rewards: [],
   rewardsStatus: { lastRunAt: null, lastError: null },
-  credits: {},
   launchTable: null,
 };
 
@@ -262,14 +255,13 @@ export function listPools() {
   return load().pools;
 }
 
-/** Adds (or, with a negative amount, removes) lamports from a coin's reward pool. */
-export function adjustPool(mint: string, lamports: bigint) {
+/** Records a coin's prize money after a payout round. */
+export function recordPool(mint: string, available: bigint, received: bigint) {
   const data = load();
   const pool = data.pools[mint] ?? { lamports: "0", totalLamports: "0", updatedAt: "" };
-  const next = BigInt(pool.lamports) + lamports;
   data.pools[mint] = {
-    lamports: (next < 0n ? 0n : next).toString(),
-    totalLamports: (BigInt(pool.totalLamports) + (lamports > 0n ? lamports : 0n)).toString(),
+    lamports: (available < 0n ? 0n : available).toString(),
+    totalLamports: (BigInt(pool.totalLamports) + (received > 0n ? received : 0n)).toString(),
     updatedAt: new Date().toISOString(),
   };
   save();
@@ -308,51 +300,6 @@ export function setRewardsStatus(patch: Partial<RewardsStatus>) {
   const data = load();
   data.rewardsStatus = { ...data.rewardsStatus, ...patch };
   save();
-}
-
-export function getCredit(wallet: string) {
-  return load().credits[wallet] ?? null;
-}
-
-export function listCredits() {
-  return load().credits;
-}
-
-/** Moves lamports out of a coin's pool into holders' credits in one write. */
-export function creditHolders(mint: string, allocations: Array<{ owner: string; lamports: bigint }>) {
-  const data = load();
-  const now = new Date().toISOString();
-  let total = 0n;
-  for (const { owner, lamports } of allocations) {
-    if (lamports <= 0n) continue;
-    const credit = data.credits[owner] ?? { lamports: "0", earnedLamports: "0", byMint: {}, updatedAt: now };
-    credit.lamports = (BigInt(credit.lamports) + lamports).toString();
-    credit.earnedLamports = (BigInt(credit.earnedLamports) + lamports).toString();
-    credit.byMint[mint] = (BigInt(credit.byMint[mint] ?? "0") + lamports).toString();
-    credit.updatedAt = now;
-    data.credits[owner] = credit;
-    total += lamports;
-  }
-  const pool = data.pools[mint];
-  if (pool) {
-    const left = BigInt(pool.lamports) - total;
-    pool.lamports = (left < 0n ? 0n : left).toString();
-    pool.updatedAt = now;
-  }
-  save();
-  return total;
-}
-
-/** Spends (negative) or refunds (positive) a holder's credit. */
-export function adjustCredit(wallet: string, lamports: bigint) {
-  const data = load();
-  const credit = data.credits[wallet] ?? { lamports: "0", earnedLamports: "0", byMint: {}, updatedAt: "" };
-  const next = BigInt(credit.lamports) + lamports;
-  credit.lamports = (next < 0n ? 0n : next).toString();
-  credit.updatedAt = new Date().toISOString();
-  data.credits[wallet] = credit;
-  save();
-  return credit;
 }
 
 export function getLaunchTable() {

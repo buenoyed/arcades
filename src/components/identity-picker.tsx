@@ -77,7 +77,27 @@ export function IdentityPicker({
           </button>
         ))}
       </div>
-      <p className="hint" style={{ margin: ".6rem 0" }}>{meta.blurb}</p>
+      <p className="hint" style={{ margin: ".6rem 0" }}>
+        {meta.blurb}
+        {provider === "steam" && (
+          <>
+            {" "}Backing a person instead?{" "}
+            <button
+              type="button"
+              className="link"
+              style={{ background: "none", border: 0, padding: 0, cursor: "pointer", font: "inherit" }}
+              onClick={() => {
+                setProvider("steamuser");
+                setResults([]);
+                onChange(null);
+              }}
+            >
+              Use Steam account
+            </button>
+            .
+          </>
+        )}
+      </p>
       <input
         className="input"
         placeholder={meta.placeholder}

@@ -8,7 +8,7 @@ export async function GET(request: Request) {
   const wallet = new URL(request.url).searchParams.get("wallet");
   if (wallet) {
     if (!isAddress(wallet)) return json({ error: "Invalid wallet." }, 400);
-    return json(await walletRewards(wallet));
+    return json(walletRewards(wallet));
   }
   return json(await rewardsOverview());
 }

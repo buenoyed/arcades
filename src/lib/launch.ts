@@ -19,7 +19,16 @@ import BN from "bn.js";
 import { PUMP_SDK, bondingCurvePda, feeSharingConfigPda, getBuyTokenAmountFromSolAmount, type Global } from "@pump-fun/pump-sdk";
 import { CREATOR_LAUNCH_FEE_SOL } from "@/lib/env";
 import { LAMPORTS, connection, pump } from "@/lib/solana";
-import { CREATOR_SHARE_BPS, REWARDS_SHARE_BPS, SPLIT_SETUP_LAMPORTS, rewardsAddress, rewardsKeypair, sendServerTransaction } from "@/lib/split";
+import {
+  COIN_WALLET_SEED_LAMPORTS,
+  CREATOR_SHARE_BPS,
+  REWARDS_SHARE_BPS,
+  SPLIT_SETUP_LAMPORTS,
+  coinRewardsAddress,
+  platformAddress,
+  platformKeypair,
+  sendServerTransaction,
+} from "@/lib/split";
 import { getLaunchTable, setLaunchTable } from "@/lib/store";
 
 export const MAX_DEV_BUY_SOL = 50;
@@ -80,6 +89,7 @@ export async function launchInstructions(input: {
       toPubkey: input.creatorWallet,
       lamports: Math.round(CREATOR_LAUNCH_FEE_SOL * LAMPORTS) + SPLIT_SETUP_LAMPORTS,
     }),
+    SystemProgram.transfer({ fromPubkey: input.launcher, toPubkey: input.rewards, lamports: COIN_WALLET_SEED_LAMPORTS }),
     await PUMP_SDK.createFeeSharingConfig({ creator: input.creatorWallet, mint: input.mint, pool: null }),
     await PUMP_SDK.updateFeeShares({
       authority: input.creatorWallet,
@@ -128,7 +138,7 @@ function accountsOf(instructions: TransactionInstruction[]) {
   return keys;
 }
 
-/** Accounts every launch uses (programs, pump globals, the rewards wallet): what the lookup table holds. */
+/** Accounts every launch uses (programs, pump globals): what the lookup table holds. */
 async function sharedLaunchAccounts() {
   const global = await pump().fetchGlobal();
   const sample = async () => {
@@ -136,7 +146,7 @@ async function sharedLaunchAccounts() {
       mint: Keypair.generate().publicKey,
       launcher: Keypair.generate().publicKey,
       creatorWallet: Keypair.generate().publicKey,
-      rewards: rewardsAddress(),
+      rewards: Keypair.generate().publicKey,
       name: "A",
       symbol: "A",
       uri: "A",
@@ -166,11 +176,11 @@ export const LAUNCH_TABLE_LAMPORTS = 8_000_000;
 
 /**
  * Creates (once) and tops up the lookup table that lets the launch and its fee split fit in
- * one transaction. The rewards wallet pays and owns it. Returns false when it can't afford it yet.
+ * one transaction. The platform wallet pays and owns it. Returns false when it can't afford it yet.
  */
 export async function ensureLaunchTable(freeLamports: bigint) {
   const conn = connection();
-  const rewards = rewardsKeypair();
+  const rewards = platformKeypair();
   const wanted = await sharedLaunchAccounts();
   let table = await launchTable();
 
@@ -205,11 +215,11 @@ export async function hasLaunchTable() {
 
 /**
  * First launch only: a transaction that creates the lookup table, paid by the launcher and
- * owned by the rewards wallet (which co-signs here).
+ * owned by the platform wallet (which co-signs here).
  */
 export async function buildLaunchTableSetup(launcher: PublicKey) {
   const conn = connection();
-  const rewards = rewardsKeypair();
+  const rewards = platformKeypair();
   const [wanted, slot, { blockhash }] = await Promise.all([sharedLaunchAccounts(), conn.getSlot("finalized"), conn.getLatestBlockhash("confirmed")]);
   const [createIx, address] = AddressLookupTableProgram.createLookupTable({ authority: rewards.publicKey, payer: launcher, recentSlot: slot });
   const extendIx = AddressLookupTableProgram.extendLookupTable({ authority: rewards.publicKey, payer: launcher, lookupTable: address, addresses: wanted });
@@ -218,7 +228,7 @@ export async function buildLaunchTableSetup(launcher: PublicKey) {
   return { table: address.toBase58(), transaction: Buffer.from(tx.serialize()).toString("base64") };
 }
 
-/** Records a launcher-created table once it's on-chain, owned by the rewards wallet and complete. */
+/** Records a launcher-created table once it's on-chain, owned by the platform wallet and complete. */
 export async function adoptLaunchTable(address: string) {
   if (await launchTable()) return true;
   const wanted = await sharedLaunchAccounts();
@@ -227,7 +237,7 @@ export async function adoptLaunchTable(address: string) {
     const table = result?.value;
     if (table) {
       const held = new Set(table.state.addresses.map((key) => key.toBase58()));
-      const ownedByUs = table.state.authority?.equals(rewardsAddress());
+      const ownedByUs = table.state.authority?.equals(platformAddress());
       if (!ownedByUs || !wanted.every((key) => held.has(key.toBase58()))) return false;
       setLaunchTable(address);
       tableCache = null;
@@ -271,21 +281,14 @@ export async function buildLaunchTransaction(input: {
 }) {
   const conn = connection();
   const mint = Keypair.generate();
-  const rewards = rewardsAddress();
-  const [{ create, buy }, { blockhash, lastValidBlockHeight }, table, rewardsBalance, rent] = await Promise.all([
+  const rewards = coinRewardsAddress(mint.publicKey.toBase58());
+  const [{ create, buy }, { blockhash, lastValidBlockHeight }, table] = await Promise.all([
     launchInstructions({ ...input, creatorWallet: input.creatorWallet.publicKey, rewards, mint: mint.publicKey }),
     conn.getLatestBlockhash("confirmed"),
     launchTable(),
-    conn.getBalance(rewards).catch(() => 0),
-    conn.getMinimumBalanceForRentExemption(0),
   ]);
   if (!table) throw new LaunchesPausedError();
   const tables = [table];
-
-  // The rewards wallet must exist before it can be named a shareholder.
-  if (rewardsBalance < rent) {
-    create.splice(1, 0, SystemProgram.transfer({ fromPubkey: input.launcher, toPubkey: rewards, lamports: rent - rewardsBalance }));
-  }
 
   let transactions: VersionedTransaction[];
   const single = compile(input.launcher, blockhash, [...computeBudget(buy.length ? 500_000 : 350_000), ...create, ...buy], tables);

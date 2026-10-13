@@ -80,6 +80,7 @@ export default function DocsPage() {
                 <tr><td>pump.fun network and account costs</td><td>about 0.02 SOL</td></tr>
                 <tr><td>Launch fee, paid to the creator&apos;s fee wallet</td><td>{CREATOR_LAUNCH_FEE_SOL} SOL</td></tr>
                 <tr><td>Fee split account on pump.fun (rent)</td><td>about 0.006 SOL</td></tr>
+                <tr><td>Opening the coin&apos;s Steam card wallet</td><td>0.002 SOL</td></tr>
                 <tr><td>Dev buy</td><td>optional, your choice</td></tr>
               </tbody>
             </table>
@@ -97,37 +98,38 @@ export default function DocsPage() {
             </table>
             <p>
               The split is locked, so nobody can change it later, ARCADES included. Every {REWARDS_ROUND_MINUTES} minutes we
-              pay out both halves. The creator&apos;s half waits in their fee wallet until they claim it. The holder half buys
-              gift cards automatically. ARCADES takes no cut.
+              pay out both halves. The creator&apos;s half waits in their fee wallet until they claim it. The holder half goes into
+              that coin&apos;s own Steam card wallet and is spent on gift cards automatically. ARCADES takes no cut.
             </p>
           </section>
 
           <section id="rewards">
             <h2>Holder rewards</h2>
             <ol>
-              <li>Every {REWARDS_ROUND_MINUTES} minutes we collect the holder half of each coin&apos;s fees.</li>
+              <li>Each coin has its own Steam card wallet. Every {REWARDS_ROUND_MINUTES} minutes the holder half of its fees is paid into it.</li>
+              <li>Once that wallet can cover a Steam gift card (about $5.60 for a $5 card plus fees), we buy one through Bitrefill.</li>
               <li>
-                It&apos;s shared between every wallet holding at least {MIN_HOLDING_TOKENS.toLocaleString("en-US")} of that
-                coin, in proportion to how much each holds. Hold 3% of all eligible tokens and you get 3% of that payout.
+                One winner is drawn at random from every wallet holding at least{" "}
+                {MIN_HOLDING_TOKENS.toLocaleString("en-US")} of that coin.
               </li>
-              <li>Your share adds to a balance, across every ARCADES coin you hold.</li>
-              <li>When your balance reaches about $5.60 (a $5 card plus fees), we buy you a Steam gift card through Bitrefill.</li>
               <li>
-                Go to <Link className="link" href="/rewards">Rewards</Link> and connect your wallet to see your balance. To
-                see your code, sign a message, then redeem it on Steam.
+                Go to <Link className="link" href="/rewards">Rewards</Link> and connect your wallet to see your odds. If you
+                win, sign a message to see your code, then redeem it on Steam.
               </li>
             </ol>
-            <h3>Example</h3>
+            <h3>How the odds work</h3>
             <p>
-              A coin pays $20 to holders in one round. Four wallets hold 100k+ tokens: 3M, 1M, 500k and 500k, so 5M in total.
-              They get $12, $4, $2 and $2. The first wallet gets a card right away. The others carry their share into the next
-              round.
+              Your odds grow with the square root of what you hold. That means more tokens always means better odds, but
+              whales can&apos;t take every card. With four holders of 3M, 1M, 500k and 500k tokens, their odds are 42%, 24%, 17%
+              and 17%. Split purely by holdings, it would be 60%, 20%, 10% and 10%.
             </p>
-            <p>
-              Each wallet counts with the smaller of its balance now and {REWARDS_ROUND_MINUTES} minutes earlier, so buying
-              just before a payout and selling straight after earns nothing. Liquidity pools, the creator&apos;s fee wallet and
-              program accounts are left out. Signing is free and sends no transaction. Cards are US-region Steam Wallet codes.
-            </p>
+            <ul>
+              <li>Only tokens you also held at the previous draw count, so buying right before a draw doesn&apos;t help.</li>
+              <li>The last winner of a coin sits out that coin&apos;s next draw.</li>
+              <li>The random seed is a finalized Solana blockhash, published with every draw.</li>
+              <li>Liquidity pools, the creator&apos;s fee wallet and program accounts can&apos;t win.</li>
+              <li>Signing is free and sends no transaction. Cards are US-region Steam Wallet codes.</li>
+            </ul>
           </section>
 
           <section id="platforms">
@@ -180,7 +182,7 @@ export default function DocsPage() {
             <p><b>Can I launch a coin for a game I don&apos;t own?</b> Yes, as on pump.fun. You just can&apos;t take its fees. They wait for the real dev.</p>
             <p><b>What if the dev never claims?</b> The fees stay in that account&apos;s wallet and pump.fun vaults. No one else can withdraw them.</p>
             <p><b>Does ARCADES take a cut?</b> No. Half the creator fees go to the creator and half to holders as Steam gift cards. pump.fun&apos;s normal protocol fees apply to trades.</p>
-            <p><b>I hold 100,000 tokens. Why no card yet?</b> Your share builds up every round until it reaches a card. Bigger holders and busier coins get there faster.</p>
+            <p><b>I hold 100,000 tokens. Why no card yet?</b> It&apos;s a draw, so not everyone wins every time. You stay in every draw while you hold, and busier coins draw more often.</p>
             <p><b>Is this financial advice?</b> No. Memecoins are extremely risky. Only use money you can lose.</p>
           </section>
         </article>

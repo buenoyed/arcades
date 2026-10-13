@@ -47,10 +47,10 @@ If a platform isn't configured, its button shows "isn't configured yet" and noth
 
 ## 3. Recommended
 
-- **Launch lookup table (automatic).** The launch and its locked fee split only fit in one transaction with an address lookup table owned by the rewards wallet. The very first launch creates it: the launcher approves a one-time setup transaction of about 0.004 SOL. The worker also creates it if the rewards wallet has spare SOL.
+- **Launch lookup table (automatic).** The launch and its locked fee split only fit in one transaction with an address lookup table owned by the platform wallet (vault key `platform:rewards`). The very first launch creates it: the launcher approves a one-time setup transaction of about 0.004 SOL.
 - **Launch fee.** Every launch sends 0.01 SOL (`CREATOR_LAUNCH_FEE_SOL` in `src/lib/env.ts`) to the creator's fee wallet, claimable with their trading fees.
 - **Holder rewards.** Set `BITREFILL_API_KEY` (Bitrefill → Account → Developers) and optionally `BITREFILL_PRODUCT` (default `steam-usa`). Without the key, the holder half of fees still collects per coin and nothing is bought. Set `REWARDS_WORKER=off` to pause the worker.
-  The rewards wallet (vault key `platform:rewards`, address shown on every coin page) pays network fees for payouts and gift cards. To move coins launched before the split existed, send it about 0.007 SOL per coin.
+  Each coin has its own Steam card wallet (vault key `rewards:<mint>`, shown on the coin page). It receives that coin's holder 50%, pays its own network fees and pays Bitrefill. Failed orders refund to it. To move coins launched before the split existed, send the platform wallet about 0.009 SOL per coin.
   Older coins can only move after the fact, so a few minutes of their fees still go 100% to the dev.
 
 ## 4. Deploying
@@ -66,13 +66,14 @@ If a platform isn't configured, its button shows "isn't configured yet" and noth
    - pump.fun `create_v2` with `creator = fee wallet`;
    - the launch fee;
    - `create_fee_sharing_config`;
-   - `update_fee_shares` (50% fee wallet, 50% rewards wallet), which also locks the config.
+   - `update_fee_shares` (50% fee wallet, 50% the coin's own Steam card wallet), which also locks the config.
 
    The fee wallet co-signs it on the server, then the launcher's wallet signs and pays. The coin never trades without the split. A dev buy goes in the same transaction when it fits, otherwise right after.
 2. **Rewards worker** (every 10 min, `src/lib/rewards.ts`):
-   - Pays out each split.
-   - Shares the rewards half of each coin pro-rata between wallets holding at least 100,000 tokens. Each wallet counts with the smaller of its balances at this round and the previous one.
-   - Each wallet's share builds up as a balance. When the balance covers a Steam card (from about $5.60), the worker buys one on Bitrefill.
+   - Pays out each split into the coin's Steam card wallet.
+   - When that wallet covers a card (from about $5.60), it buys one on Bitrefill and draws one winner among holders of at least 100,000 tokens.
+   - Odds grow with the square root of the tokens held. Only tokens also held at the previous round count, and the coin's last winner sits out.
+   - The seed is a finalized blockhash, mint and invoice id.
    - Winners sign a message on `/rewards` to see the code.
 3. **Claim:** the dev signs in through the official platform login. The server builds one transaction that collects from both vaults and pays the dev's wallet, then co-signs it with the fee wallet. The dev's wallet signs and pays the network fee.
 4. **Escape hatches:** send the balance to any address, or export the fee wallet's private key.
