@@ -49,7 +49,7 @@ If a platform isn't configured, its button shows "isn't configured yet" and noth
 
 - **Launch lookup table (automatic).** The launch and its locked fee split only fit in one transaction with an address lookup table owned by the platform wallet (vault key `platform:rewards`). The very first launch creates it: the launcher approves a one-time setup transaction of about 0.004 SOL.
 - **Launch fee.** Every launch sends 0.01 SOL (`CREATOR_LAUNCH_FEE_SOL` in `src/lib/env.ts`) to the creator's fee wallet, claimable with their trading fees.
-- **Holder rewards (Steam and Roblox coins only).** Set `BITREFILL_API_KEY` (Bitrefill → Account → Developers) and optionally `BITREFILL_STEAM_PRODUCT` (default `steam-usa`, falls back to the old `BITREFILL_PRODUCT`) and `BITREFILL_ROBLOX_PRODUCT` (default `roblox-usa`). Without the key, the holder half of fees still collects per coin and nothing is bought. Set `REWARDS_WORKER=off` to pause the worker.
+- **Holder rewards (Steam and Roblox coins only).** Set `BITREFILL_API_KEY` (Bitrefill → Account → Developers) and optionally `BITREFILL_STEAM_PRODUCT` (default `steam-usa`, falls back to the old `BITREFILL_PRODUCT`) and `BITREFILL_ROBLOX_PRODUCT` (default `roblox-usa`). Without the key, the holder half of fees still collects per coin and nothing is bought. Run `npx tsx scripts/check-bitrefill.ts` to check the key and both products; it creates unpaid invoices only. Set `REWARDS_WORKER=off` to pause the worker.
   Coins for a Steam game, Steam account or Roblox creator get the locked 50/50 split; the platform → card map is in `src/lib/cards.ts`. Coins for every other platform launch without a split and pay their creator 100%. Older non-Steam/Roblox coins that already have a locked split forward their holder half to the creator's fee wallet every round.
   Each Steam/Roblox coin has its own gift card wallet (vault key `rewards:<mint>`, shown on the coin page). It receives that coin's holder 50%, pays its own network fees and pays Bitrefill. Failed orders refund to it. To move coins launched before the split existed, send the platform wallet about 0.009 SOL per coin.
   Older coins can only move after the fact, so a few minutes of their fees still go 100% to the dev.
@@ -71,7 +71,7 @@ If a platform isn't configured, its button shows "isn't configured yet" and noth
    For split coins the fee wallet co-signs it on the server, then the launcher's wallet signs and pays, so the coin never trades without the split. A dev buy goes in the same transaction when it fits, otherwise right after.
 2. **Rewards worker** (every 10 min, `src/lib/rewards.ts`):
    - Pays out each split into the coin's gift card wallet (or, for older non-Steam/Roblox coins, on to the creator).
-   - When that wallet covers a card (from about $5.60), it buys a Steam USD or Roblox USD card on Bitrefill and draws one winner among holders of at least 100,000 tokens.
+   - When that wallet covers a card (Steam USD is only sold as $30 via the API, so about $34.50; Roblox USD from $10, about $11.50), it buys one on Bitrefill and draws one winner among holders of at least 100,000 tokens.
    - Odds grow with the square root of the tokens held. Only tokens also held at the previous round count, and the coin's last winner sits out.
    - The seed is a finalized blockhash, mint and invoice id.
    - Winners sign a message on `/rewards` to see the code.

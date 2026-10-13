@@ -48,7 +48,7 @@ const MIN_HOLDING = BigInt(MIN_HOLDING_TOKENS) * TOKEN_UNIT;
 /** Skip payouts smaller than this; they would mostly pay network fees. */
 const MIN_DISTRIBUTE_LAMPORTS = 2_000_000;
 /** Bitrefill's markup plus SOL price movement between quote and payment. */
-const CARD_PRICE_BUFFER = 1.12;
+const CARD_PRICE_BUFFER = 1.15;
 /** Network fee for paying a Bitrefill invoice. */
 const PAYMENT_FEE_LAMPORTS = 20_000n;
 const SMALLEST_CARD_USD = 5;
@@ -183,13 +183,14 @@ async function settleRewards() {
       const invoice = await invoiceStatus(reward.invoiceId);
       const orderId = reward.orderId ?? invoice.orders?.[0]?.id ?? null;
       // Bitrefill refunds failed orders to the coin's rewards wallet, so the prize money returns on its own.
-      if (["denied", "blocked", "payment_error"].includes(invoice.status)) {
+      if (["denied", "blocked", "payment_error", "expired", "cancelled"].includes(invoice.status)) {
         updateReward(reward.id, { status: "failed", error: `Invoice ${invoice.status}` });
         continue;
       }
       if (!orderId) continue;
       const order = await orderRedemption(orderId);
-      if (order.status === "delivered" && order.redemption) {
+      const redeemable = order.redemption && (order.redemption.code || order.redemption.pin || order.redemption.link);
+      if (redeemable) {
         updateReward(reward.id, {
           status: "delivered",
           orderId,

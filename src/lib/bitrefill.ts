@@ -54,8 +54,11 @@ export async function denominations(card: CardKind): Promise<Denomination[]> {
 
 export type SolInvoice = { id: string; address: string; lamports: bigint; orderId: string | null };
 
+/** Bitrefill quotes SOL invoices in lamports (`price: 312090827`); older responses used whole SOL. */
 function solLamports(payment: Record<string, unknown>) {
   const currency = String(payment.currency ?? "").toUpperCase();
+  const price = Number(payment.price);
+  if (currency === "SOL" && Number.isSafeInteger(price) && price >= 1000) return BigInt(price);
   const candidates = [
     currency === "SOL" ? payment.price : undefined,
     payment.altcoin_price,
