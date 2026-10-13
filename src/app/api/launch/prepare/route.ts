@@ -1,4 +1,5 @@
-import { PublicKey } from "@solana/web3.js";
+import { Keypair, PublicKey } from "@solana/web3.js";
+import { appUrl } from "@/lib/env";
 import { z } from "zod";
 import { errorMessage, json, rateLimit, requireOrigin } from "@/lib/api";
 import { cardForCreatorKey } from "@/lib/cards";
@@ -29,11 +30,9 @@ const schema = z.object({
     .trim()
     .min(1, "Add a ticker.")
     .max(10, "Ticker is 10 characters max.")
-    .transform((value) => value.replace(/^\$/, "").toUpperCase()),
+    .transform((value) => value.replace(/^\$/, "")),
   description: z.string().trim().max(500).default(""),
   twitter: optionalUrl,
-  telegram: optionalUrl,
-  website: optionalUrl,
   devBuySol: z.coerce.number().min(0).max(MAX_DEV_BUY_SOL).default(0),
 });
 
@@ -64,18 +63,21 @@ export async function POST(request: Request) {
     if (!identity) return json({ error: "We couldn't find that account anymore. Search again." }, 404);
     const creator = ensureCreator(identity);
 
+    const mint = Keypair.generate();
+    const website = `${appUrl()}/coin/${mint.publicKey.toBase58()}`;
     const metadata = await uploadMetadata({
       name: input.name,
       symbol: input.symbol,
       description: input.description,
       image,
       twitter: input.twitter,
-      telegram: input.telegram,
-      website: input.website ?? identity.url,
+      telegram: null,
+      website,
     });
 
     const holderRewards = Boolean(cardForCreatorKey(creator.key));
     const built = await buildLaunchTransaction({
+      mint,
       launcher: new PublicKey(input.launcher),
       creatorWallet: unlockKeypair(creator.key),
       holderRewards,
@@ -96,8 +98,8 @@ export async function POST(request: Request) {
       creatorWallet: creator.walletAddress,
       launcher: input.launcher,
       twitter: input.twitter,
-      telegram: input.telegram,
-      website: input.website,
+      telegram: null,
+      website,
       splitPrefunded: holderRewards,
       expiresAt: Date.now() + 15 * 60_000,
     });

@@ -199,6 +199,20 @@ a.tbl__row:hover{background:var(--faint)}
 .prize__code{font-family:var(--f-px);font-size:.9rem;letter-spacing:.06em;word-break:break-all}
 @media (max-width:640px){.tbl__row{grid-template-columns:1fr;gap:.25rem}.tbl__head{display:none}}
 .acct__head{display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
+.acct{container-type:inline-size}
+.acct__amt{text-align:right}
+@container (max-width:620px){
+  .acct__head{flex-direction:column;align-items:flex-start}
+  .acct__amt{text-align:left}
+  .acct .two{grid-template-columns:1fr}
+}
+.acct--compact{padding:1rem;gap:.9rem}
+.acct__who{display:flex;gap:.7rem;align-items:center}
+.acct__name{display:block;font-family:var(--f-silk);font-size:1rem;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct__out{font-size:.78rem;margin-left:auto;color:var(--dim)}
+.acct__out:hover{color:var(--down)}
+.acct .kv > span:first-child{min-width:0}
+.copy{white-space:nowrap}
 .claimgrid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:clamp(1.4rem,4vw,3rem);align-items:start}
 @media (max-width:900px){.claimgrid{grid-template-columns:1fr}}
 .claimgrid .facts ol{margin:0;padding-left:1.1rem}

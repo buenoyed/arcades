@@ -30,10 +30,7 @@ export function LaunchForm() {
   const [description, setDescription] = useState("");
   const [image, setImage] = useState<File | null>(null);
   const [twitter, setTwitter] = useState("");
-  const [telegram, setTelegram] = useState("");
-  const [website, setWebsite] = useState("");
   const [devBuy, setDevBuy] = useState("0");
-  const [showLinks, setShowLinks] = useState(false);
   const [stage, setStage] = useState<Stage>("idle");
   const [error, setError] = useState<string | null>(null);
 
@@ -45,7 +42,7 @@ export function LaunchForm() {
     if (value && !name) {
       const base = (value.displayName || value.handle).slice(0, 32);
       setName(base);
-      setSymbol(base.replace(/[^a-zA-Z0-9]/g, "").slice(0, 6).toUpperCase());
+      setSymbol(base.replace(/[^a-zA-Z0-9]/g, "").slice(0, 6));
     }
   }
 
@@ -70,8 +67,6 @@ export function LaunchForm() {
       form.set("symbol", symbol);
       form.set("description", description);
       form.set("twitter", twitter);
-      form.set("telegram", telegram);
-      form.set("website", website);
       form.set("devBuySol", devBuy || "0");
       form.set("image", image);
       type Prepared = { mint?: string; transactions?: string[]; setup?: { table: string; transaction: string }; error?: string };
@@ -158,7 +153,7 @@ export function LaunchForm() {
                   className="input"
                   value={symbol}
                   maxLength={10}
-                  onChange={(event) => setSymbol(event.target.value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase())}
+                  onChange={(event) => setSymbol(event.target.value.replace(/[^a-zA-Z0-9]/g, ""))}
                   placeholder="KNIGHT"
                 />
               </div>
@@ -174,16 +169,11 @@ export function LaunchForm() {
               placeholder="Why this game deserves a coin."
             />
           </label>
-          <button type="button" className="link silk" style={{ justifySelf: "start" }} onClick={() => setShowLinks((value) => !value)}>
-            {showLinks ? "− Hide links" : "+ Add links (optional)"}
-          </button>
-          {showLinks && (
-            <div className="stack">
-              <input className="input" value={twitter} onChange={(event) => setTwitter(event.target.value)} placeholder="https://x.com/…" />
-              <input className="input" value={telegram} onChange={(event) => setTelegram(event.target.value)} placeholder="https://t.me/…" />
-              <input className="input" value={website} onChange={(event) => setWebsite(event.target.value)} placeholder="https://… (defaults to the game's page)" />
-            </div>
-          )}
+          <label className="field">
+            <span className="label">X link (optional)</span>
+            <input className="input" value={twitter} onChange={(event) => setTwitter(event.target.value)} placeholder="https://x.com/…" />
+            <span className="hint">The website is set to this coin&apos;s ARCADES page automatically.</span>
+          </label>
         </section>
 
         <section className="panel">

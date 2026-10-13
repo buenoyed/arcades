@@ -277,6 +277,7 @@ export class LaunchesPausedError extends Error {
  * wallet (for the split). One transaction when the dev buy fits, otherwise the dev buy follows in a second.
  */
 export async function buildLaunchTransaction(input: {
+  mint: Keypair;
   launcher: PublicKey;
   creatorWallet: Keypair;
   holderRewards: boolean;
@@ -286,7 +287,7 @@ export async function buildLaunchTransaction(input: {
   devBuySol: number;
 }) {
   const conn = connection();
-  const mint = Keypair.generate();
+  const mint = input.mint;
   const rewards = input.holderRewards ? coinRewardsAddress(mint.publicKey.toBase58()) : null;
   const [{ create, buy }, { blockhash, lastValidBlockHeight }, table] = await Promise.all([
     launchInstructions({ ...input, creatorWallet: input.creatorWallet.publicKey, rewards, mint: mint.publicKey }),

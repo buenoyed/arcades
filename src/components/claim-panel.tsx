@@ -69,7 +69,7 @@ export function useAccounts() {
 
 type Claimed = { lamports: number; signature: string; destination: string; feeWallet: string };
 
-export function AccountCard({ account, onChange }: { account: Account; onChange: () => void }) {
+export function AccountCard({ account, onChange, compact = false }: { account: Account; onChange: () => void; compact?: boolean }) {
   const wallet = useWallet();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -114,6 +114,58 @@ export function AccountCard({ account, onChange }: { account: Account; onChange:
     onChange();
   }
 
+  const claimButton = (
+    <button className={compact ? "btn btn--block" : "btn"} disabled={busy || (Boolean(wallet.address) && !canClaim)} onClick={claim}>
+      {busy ? <span className="spin" /> : null}
+      {!wallet.address ? "Connect wallet to claim" : canClaim ? `Claim ${formatSol(ready)}` : "Nothing to claim yet"}
+    </button>
+  );
+  const modals = (
+    <>
+      {claimed && <ClaimedModal claimed={claimed} onClose={() => setClaimed(null)} />}
+      {withdrawOpen && <WithdrawModal account={account} onClose={() => setWithdrawOpen(false)} onDone={onChange} defaultTo={wallet.address ?? ""} />}
+      {revealOpen && <RevealModal account={account} onClose={() => setRevealOpen(false)} />}
+    </>
+  );
+
+  if (compact) {
+    return (
+      <div className="acct acct--compact">
+        <div className="acct__who">
+          {creator.avatar ? <img className="avatar" src={creator.avatar} alt="" /> : <span className="avatar" />}
+          <div style={{ minWidth: 0 }}>
+            <Link href={creatorPath(creator)} className="acct__name">{creatorName(creator)}</Link>
+            <span className="dim row" style={{ fontSize: ".75rem", gap: ".3rem" }}>
+              <ProviderLogo id={meta.id} size={11} /> {meta.label} · <span className="up">Verified</span>
+            </span>
+          </div>
+        </div>
+        <div>
+          <div className="silk dim" style={{ fontSize: ".8rem" }}>Ready to claim</div>
+          <div className="big">{balances ? formatSol(ready) : "—"}</div>
+          {arriving > 0 && <div className="dim" style={{ fontSize: ".78rem" }}>+ {formatSol(arriving)} at the next payout (≤{REWARDS_ROUND_MINUTES} min)</div>}
+        </div>
+        <div>
+          <div className="kv"><span>In your fee wallet</span><span>{formatSol(balances?.walletLamports ?? 0)}</span></div>
+          <div className="kv"><span>Claimed so far</span><span>{formatSol(account.claimedLamports)}</span></div>
+          <div className="kv"><span>Fee wallet</span><Copy value={creator.walletAddress} /></div>
+        </div>
+        {error && <div className="notice notice--err">{error}</div>}
+        {claimButton}
+        <div className="row" style={{ gap: ".5rem" }}>
+          <button className="btn btn--sm btn--ghost" onClick={() => setWithdrawOpen(true)}>Send to address</button>
+          <button className="btn btn--sm btn--ghost" onClick={() => setRevealOpen(true)}>Export key</button>
+          <button className="link silk acct__out" onClick={disconnect}>Disconnect</button>
+        </div>
+        <p className="hint" style={{ margin: 0 }}>
+          Claiming sends everything to your connected wallet. About 0.00089 SOL stays in the fee wallet as rent.{" "}
+          <Link className="link" href="/claim">Full breakdown →</Link>
+        </p>
+        {modals}
+      </div>
+    );
+  }
+
   return (
     <div className="acct">
       <div className="acct__head">
@@ -133,7 +185,7 @@ export function AccountCard({ account, onChange }: { account: Account; onChange:
             </a>
           </div>
         </div>
-        <div style={{ textAlign: "right" }}>
+        <div className="acct__amt">
           <div className="silk dim">Ready to claim</div>
           <div className="big">{balances ? formatSol(ready) : "—"}</div>
           {arriving > 0 && <div className="dim" style={{ fontSize: ".78rem" }}>+ {formatSol(arriving)} at the next payout</div>}
@@ -164,10 +216,7 @@ export function AccountCard({ account, onChange }: { account: Account; onChange:
       {error && <div className="notice notice--err">{error}</div>}
 
       <div className="row">
-        <button className="btn" disabled={busy || (Boolean(wallet.address) && !canClaim)} onClick={claim}>
-          {busy ? <span className="spin" /> : null}
-          {!wallet.address ? "Connect wallet to claim" : canClaim ? `Claim ${formatSol(ready)}` : "Nothing to claim yet"}
-        </button>
+        {claimButton}
         <button className="btn btn--ghost" onClick={() => setWithdrawOpen(true)}>Send to address</button>
         <button className="btn btn--ghost" onClick={() => setRevealOpen(true)}>Export key</button>
         <button className="btn btn--sm btn--ghost" style={{ marginLeft: "auto" }} onClick={disconnect}>Disconnect</button>
@@ -198,9 +247,7 @@ export function AccountCard({ account, onChange }: { account: Account; onChange:
         stays in the fee wallet as Solana&apos;s rent reserve.
       </p>
 
-      {claimed && <ClaimedModal claimed={claimed} onClose={() => setClaimed(null)} />}
-      {withdrawOpen && <WithdrawModal account={account} onClose={() => setWithdrawOpen(false)} onDone={onChange} defaultTo={wallet.address ?? ""} />}
-      {revealOpen && <RevealModal account={account} onClose={() => setRevealOpen(false)} />}
+      {modals}
     </div>
   );
 }
@@ -331,7 +378,7 @@ export function OwnerClaim({ creatorKey, provider, name, next }: { creatorKey: s
   const { accounts, reload } = useAccounts();
   const mine = accounts?.find((item) => item.creator.key === creatorKey);
   if (accounts === null) return <div className="skeleton" style={{ height: 120 }} />;
-  if (mine) return <AccountCard account={mine} onChange={reload} />;
+  if (mine) return <AccountCard account={mine} onChange={reload} compact />;
   return (
     <div className="panel panel--solid stack">
       <span className="label" style={{ margin: 0 }}>Are you {name}?</span>
