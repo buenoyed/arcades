@@ -253,6 +253,10 @@ export function addClaim(input: Omit<ClaimRecord, "id" | "createdAt">) {
   return record;
 }
 
+export function listClaims() {
+  return load().claims;
+}
+
 export function claimsForCreator(key: string) {
   return load().claims.filter((item) => item.creatorKey === key);
 }

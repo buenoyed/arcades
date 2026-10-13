@@ -11,6 +11,7 @@ const LINKS = [
   { href: "/launch", label: "Launch" },
   { href: "/claim", label: "Claim" },
   { href: "/rewards", label: "Rewards" },
+  { href: "/analytics", label: "Analytics" },
   { href: "/docs", label: "Docs" },
 ];
 
