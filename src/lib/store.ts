@@ -91,6 +91,19 @@ export type RewardRecord = {
 
 export type RewardsStatus = { lastRunAt: string | null; lastError: string | null };
 
+export type FundApplicationRecord = {
+  id: string;
+  name: string;
+  email: string;
+  twitter: string | null;
+  idea: string;
+  details: string | null;
+  status: "pending" | "approved" | "rejected";
+  createdAt: string;
+  reviewedAt: string | null;
+  notes: string | null;
+};
+
 type Data = {
   creators: Record<string, CreatorRecord>;
   tokens: TokenRecord[];
@@ -100,6 +113,7 @@ type Data = {
   rewards: RewardRecord[];
   rewardsStatus: RewardsStatus;
   launchTable: string | null;
+  fundApplications: FundApplicationRecord[];
 };
 
 const EMPTY: Data = {
@@ -111,6 +125,7 @@ const EMPTY: Data = {
   rewards: [],
   rewardsStatus: { lastRunAt: null, lastError: null },
   launchTable: null,
+  fundApplications: [],
 };
 
 function dataPath() {
@@ -332,4 +347,31 @@ export function setLaunchTable(address: string) {
   const data = load();
   data.launchTable = address;
   save();
+}
+
+export function addFundApplication(input: Omit<FundApplicationRecord, "id" | "createdAt" | "status" | "reviewedAt" | "notes">) {
+  const data = load();
+  const record: FundApplicationRecord = {
+    ...input,
+    id: randomUUID(),
+    status: "pending",
+    createdAt: new Date().toISOString(),
+    reviewedAt: null,
+    notes: null,
+  };
+  data.fundApplications.unshift(record);
+  save();
+  return record;
+}
+
+export function listFundApplications() {
+  return load().fundApplications;
+}
+
+export function updateFundApplication(id: string, patch: Partial<FundApplicationRecord>) {
+  const app = load().fundApplications.find((item) => item.id === id);
+  if (!app) return null;
+  Object.assign(app, patch);
+  save();
+  return app;
 }
