@@ -16,7 +16,7 @@ import {
 import { feeSharingConfigPda } from "@pump-fun/pump-sdk";
 import { coinCreatorVaultAtaPda, coinCreatorVaultAuthorityPda } from "@pump-fun/pump-swap-sdk";
 import { cardForCreatorKey } from "@/lib/cards";
-import { confirmSignature, connection, pump } from "@/lib/solana";
+import { connection, pump, sendAndConfirm } from "@/lib/solana";
 import { COIN_WALLET_RESERVE_LAMPORTS, CREATOR_SHARE_BPS, existingCoinRewardsAddress } from "@/lib/split";
 import type { TokenRecord } from "@/lib/store";
 import { unlockKeypair } from "@/lib/vault";
@@ -198,8 +198,7 @@ export async function withdrawCreatorWallet(creatorKey: string, walletAddress: s
   }).compileToV0Message();
   const transaction = new VersionedTransaction(message);
   transaction.sign([keypair]);
-  const signature = await conn.sendTransaction(transaction, { maxRetries: 3 });
-  await confirmSignature(signature, lastValidBlockHeight).catch((error) => {
+  const signature = await sendAndConfirm(transaction, lastValidBlockHeight).catch((error) => {
     throw new Error(String(error?.message).startsWith("Transaction failed") ? "Withdraw failed on-chain." : error.message);
   });
   forgetCreatorBalances(walletAddress);

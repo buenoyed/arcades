@@ -1,4 +1,4 @@
-import { Connection, PublicKey } from "@solana/web3.js";
+import { Connection, PublicKey, type VersionedTransaction } from "@solana/web3.js";
 import { OnlinePumpSdk } from "@pump-fun/pump-sdk";
 import { rpcUrl } from "@/lib/env";
 
@@ -59,17 +59,26 @@ export function connection() {
   return globalSolana.__arcadesConnection;
 }
 
-/** Polls for confirmation instead of opening a websocket (which the RPC rate limits too). */
-export async function confirmSignature(signature: string, lastValidBlockHeight: number) {
+/**
+ * Sends a signed transaction and re-sends it every couple of seconds until it lands, since
+ * busy leaders drop transactions. Polls for confirmation instead of opening a websocket
+ * (which the RPC rate limits too).
+ */
+export async function sendAndConfirm(tx: VersionedTransaction, lastValidBlockHeight: number) {
   const conn = connection();
-  for (let i = 0; i < 60; i += 1) {
+  const raw = tx.serialize();
+  const signature = await conn.sendRawTransaction(raw, { maxRetries: 0 });
+  for (let i = 0; i < 45; i += 1) {
     await new Promise((resolve) => setTimeout(resolve, 2000));
     const { value } = await conn.getSignatureStatuses([signature]);
     const status = value[0];
     if (status?.err) throw new Error(`Transaction failed: ${JSON.stringify(status.err)}`);
-    if (status?.confirmationStatus === "confirmed" || status?.confirmationStatus === "finalized") return;
+    if (status?.confirmationStatus === "confirmed" || status?.confirmationStatus === "finalized") return signature;
     if (i % 5 === 4 && (await conn.getBlockHeight("confirmed")) > lastValidBlockHeight) break;
+    await conn.sendRawTransaction(raw, { skipPreflight: true, maxRetries: 0 }).catch(() => null);
   }
+  const { value } = await conn.getSignatureStatuses([signature], { searchTransactionHistory: true });
+  if (value[0] && !value[0].err) return signature;
   throw new Error("Transaction expired before it confirmed. Try again.");
 }
 

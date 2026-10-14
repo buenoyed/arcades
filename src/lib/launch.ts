@@ -165,6 +165,7 @@ async function sharedLaunchAccounts() {
 }
 
 let tableCache: { account: AddressLookupTableAccount; at: number } | null = null;
+let tableWarned = false;
 
 async function launchTable() {
   const address = getLaunchTable();
@@ -205,6 +206,17 @@ export async function ensureLaunchTable(freeLamports: bigint) {
   const address = new PublicKey(getLaunchTable()!);
   const current = new Set((table ?? (await launchTable()))?.state.addresses.map((key) => key.toBase58()) ?? wanted.slice(0, 20).map((key) => key.toBase58()));
   const missing = wanted.filter((key) => !current.has(key.toBase58()));
+  const extendCost = BigInt(missing.length * 250_000 + 10_000);
+  if (missing.length && freeLamports < extendCost) {
+    if (!tableWarned) {
+      tableWarned = true;
+      console.warn(
+        `launch table is missing ${missing.length} accounts (launches still work, sometimes as 2 transactions). ` +
+          `Send ${(Number(extendCost) / 1e9).toFixed(4)} SOL to the platform wallet ${rewards.publicKey.toBase58()} to add them.`,
+      );
+    }
+    return true;
+  }
   for (let i = 0; i < missing.length; i += 20) {
     await sendServerTransaction(rewards, [
       AddressLookupTableProgram.extendLookupTable({ authority: rewards.publicKey, payer: rewards.publicKey, lookupTable: address, addresses: missing.slice(i, i + 20) }),

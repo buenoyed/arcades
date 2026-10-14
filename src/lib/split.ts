@@ -10,7 +10,7 @@ import {
 import { NATIVE_MINT } from "@solana/spl-token";
 import { PUMP_SDK, bondingCurvePda, canonicalPumpPoolPda, feeSharingConfigPda } from "@pump-fun/pump-sdk";
 import { cardForCreatorKey } from "@/lib/cards";
-import { confirmSignature, connection, pump } from "@/lib/solana";
+import { connection, pump, sendAndConfirm } from "@/lib/solana";
 import { getToken, updateToken, type TokenRecord } from "@/lib/store";
 import { getOrCreateVault, readVault, unlockKeypair } from "@/lib/vault";
 
@@ -67,9 +67,7 @@ export async function sendServerTransaction(payer: Keypair, instructions: Transa
   const message = new TransactionMessage({ payerKey: payer.publicKey, recentBlockhash: blockhash, instructions }).compileToV0Message();
   const tx = new VersionedTransaction(message);
   tx.sign([payer, ...signers.filter((item) => !item.publicKey.equals(payer.publicKey))]);
-  const signature = await conn.sendTransaction(tx, { maxRetries: 3 });
-  await confirmSignature(signature, lastValidBlockHeight);
-  return signature;
+  return sendAndConfirm(tx, lastValidBlockHeight);
 }
 
 export async function readSplit(mint: string) {
