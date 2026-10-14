@@ -29,7 +29,7 @@ export const PROVIDERS = [
     kind: "Roblox dev",
     placeholder: "Roblox username",
     blurb: "Back a Roblox game creator.",
-    proof: "The creator signs in with Roblox's official OAuth 2.0.",
+    proof: "The creator puts a one-time code in their Roblox profile About.",
   },
   {
     id: "github",
@@ -90,11 +90,13 @@ export function providerMeta(id: string): Provider {
 /** Where "Continue with …" goes. Steam games verify with a Steamworks key instead of a login. */
 export function signInHref(provider: string, next = "/claim") {
   const back = encodeURIComponent(next);
-  return provider === "steam" ? `/claim/steam?next=${back}` : `/api/auth/${provider}?next=${back}`;
+  if (provider === "steam" || provider === "roblox") return `/claim/${provider}?next=${back}`;
+  return `/api/auth/${provider}?next=${back}`;
 }
 
 export function signInLabel(provider: string) {
   if (provider === "steam") return "Verify a Steam game";
+  if (provider === "roblox") return "Verify with Roblox";
   if (provider === "steamuser") return "Continue with Steam";
   return `Continue with ${providerMeta(provider).label}`;
 }
