@@ -71,7 +71,7 @@ If a platform isn't configured, its button shows "isn't configured yet" and noth
    For split coins the fee wallet co-signs it on the server, then the launcher's wallet signs and pays, so the coin never trades without the split. A dev buy goes in the same transaction when it fits, otherwise right after.
 2. **Rewards worker** (every 10 min, `src/lib/rewards.ts`):
    - Pays out each split into the coin's gift card wallet (or, for older non-Steam/Roblox coins, on to the creator).
-   - Each round, the coin that has waited longest and can cover a $20 card (Steam USD or Roblox USD) buys one on Cryptorefills and draws one winner among holders of at least 100,000 tokens. Cryptorefills checks the order before any SOL is sent. At most 3 cards are in delivery at once, and a failed order pauses buying for an hour.
+   - Each round, every coin that can cover a $20 card (Steam USD or Roblox USD) buys one on Cryptorefills and draws one winner among holders of at least 100,000 tokens (one card per coin per round). Cryptorefills checks the order before any SOL is sent. At most 25 cards are in delivery at once, and a failed order pauses buying for an hour.
    - Odds grow with the square root of the tokens held. Only tokens also held at the previous round count, and the coin's last winner sits out.
    - The seed is a finalized blockhash, mint and order id.
    - Winners sign a message on `/rewards` to see the code.

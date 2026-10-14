@@ -204,7 +204,9 @@ const currentTickets = new Map<string, { list: Ticket[]; total: bigint }>();
 
 const RETRY_AFTER_FAILURE_MS = 3600_000;
 /** Orders paid but not yet delivered, across all coins. More than this means something is stuck. */
-const MAX_IN_FLIGHT = 3;
+const MAX_IN_FLIGHT = 25;
+/** Every coin that can cover a card gets one each round, up to this many. */
+const MAX_CARDS_PER_ROUND = 20;
 
 const inFlight = () => listRewards().filter((reward) => reward.status === "pending" && reward.provider === "cryptorefills");
 
@@ -232,7 +234,7 @@ type Candidate = {
   lastCardAt: number;
 };
 
-/** Refreshes every coin's tickets, then buys at most one card per round, for the coin that has waited longest. */
+/** Refreshes every coin's tickets, then buys one card for each coin that can cover it, longest-waiting first. */
 async function drawAll(): Promise<string | undefined> {
   const conn = connection();
   const live = cryptorefillsConfigured();
@@ -266,9 +268,16 @@ async function drawAll(): Promise<string | undefined> {
   }
 
   candidates.sort((a, b) => a.lastCardAt - b.lastCardAt || Number(b.available - a.available));
-  const pick = candidates[0];
-  if (!pick) return;
-  const { token, kind, list, total, wallet, available } = pick;
+  const errors: string[] = [];
+  for (const candidate of candidates.slice(0, MAX_CARDS_PER_ROUND)) {
+    const error = await buyCard(candidate);
+    if (error) errors.push(error);
+  }
+  return errors.length ? errors.join(" · ") : undefined;
+}
+
+async function buyCard({ token, kind, list, total, wallet, available }: Candidate): Promise<string | undefined> {
+  const conn = connection();
   try {
     const quote = await validateCard(kind);
     if (quote + PAYMENT_FEE_LAMPORTS > available) return;

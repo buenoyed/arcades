@@ -110,7 +110,7 @@ export default function DocsPage() {
             <ol>
               <li>Each Steam or Roblox coin has its own gift card wallet. Every {REWARDS_ROUND_MINUTES} minutes the holder half of its fees is paid into it.</li>
               <li>Once that wallet can cover a card, we buy one through Cryptorefills with SOL: a $20 Steam USD gift card for Steam coins, or a $20 Roblox USD gift card for Roblox coins.</li>
-              <li>One card is bought every {REWARDS_ROUND_MINUTES} minutes across all coins. The coin that has waited longest goes next, and its prize money keeps growing while it waits.</li>
+              <li>Every {REWARDS_ROUND_MINUTES} minutes, each coin whose wallet can cover a card gets one. A coin with more saved up gets one card per round until it runs low.</li>
               <li>
                 One winner is drawn at random from every wallet holding at least{" "}
                 {MIN_HOLDING_TOKENS.toLocaleString("en-US")} of that coin.
@@ -186,7 +186,7 @@ export default function DocsPage() {
             <p><b>Can I launch a coin for a game I don&apos;t own?</b> Yes, as on pump.fun. You just can&apos;t take its fees. They wait for the real dev.</p>
             <p><b>What if the dev never claims?</b> The fees stay in that account&apos;s wallet and pump.fun vaults. No one else can withdraw them.</p>
             <p><b>Does ARCADES take a cut?</b> No. Creator fees go to the creator, split 50/50 with holders as gift cards on Steam and Roblox coins. pump.fun&apos;s normal protocol fees apply to trades.</p>
-            <p><b>I hold 100,000 tokens. Why no card yet?</b> It&apos;s a draw, so not everyone wins every time. You stay in every draw while you hold, and coins take turns for the day&apos;s cards.</p>
+            <p><b>I hold 100,000 tokens. Why no card yet?</b> It&apos;s a draw, so not everyone wins every time. You stay in every draw while you hold, and every coin with enough prize money draws every round.</p>
             <p><b>Is this financial advice?</b> No. Memecoins are extremely risky. Only use money you can lose.</p>
           </section>
         </article>
