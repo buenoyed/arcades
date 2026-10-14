@@ -27,10 +27,9 @@ export default async function RewardsPage() {
           </div>
           <p className="dim" style={{ maxWidth: "72ch", marginTop: "-.5rem" }}>
             Coins launched for a Steam game or Steam account split their creator fees 50/50: half to the dev, half into that
-            coin&apos;s own wallet for {CARDS.steam.name}s. Roblox coins do the same with {CARDS.roblox.name}s. Every{" "}
-            {overview.roundMinutes} minutes, any coin
-            whose wallet can cover a card (from {formatUsd(cheapest)}) draws one random winner from wallets holding{" "}
-            {minHolding}+ tokens.
+            coin&apos;s own wallet for {CARDS.steam.name}s. Roblox coins do the same with {CARDS.roblox.name}s. Cards are
+            bought one at a time through the day. The next one goes to the coin that has waited longest and can cover a card
+            (from {formatUsd(cheapest)}), and draws one random winner from wallets holding {minHolding}+ tokens.
           </p>
           <ul className="dim" style={{ maxWidth: "72ch", fontSize: ".9rem" }}>
             <li>Hold more and your odds go up, but not so much that whales take every card. Your odds grow with the square root of your bag, so 4x the tokens gives 2x the odds.</li>

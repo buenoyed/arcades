@@ -110,6 +110,7 @@ export default function DocsPage() {
             <ol>
               <li>Each Steam or Roblox coin has its own gift card wallet. Every {REWARDS_ROUND_MINUTES} minutes the holder half of its fees is paid into it.</li>
               <li>Once that wallet can cover a card, we buy one through Bitrefill: a $30 Steam USD gift card for Steam coins (about $34.50 with fees), or a Roblox USD gift card from $10 (about $11.50) for Roblox coins.</li>
+              <li>Bitrefill limits how many cards we can buy a day, so cards go out one at a time through the day. The coin that has waited longest goes next, and its prize money keeps growing while it waits.</li>
               <li>
                 One winner is drawn at random from every wallet holding at least{" "}
                 {MIN_HOLDING_TOKENS.toLocaleString("en-US")} of that coin.
@@ -185,7 +186,7 @@ export default function DocsPage() {
             <p><b>Can I launch a coin for a game I don&apos;t own?</b> Yes, as on pump.fun. You just can&apos;t take its fees. They wait for the real dev.</p>
             <p><b>What if the dev never claims?</b> The fees stay in that account&apos;s wallet and pump.fun vaults. No one else can withdraw them.</p>
             <p><b>Does ARCADES take a cut?</b> No. Creator fees go to the creator, split 50/50 with holders as gift cards on Steam and Roblox coins. pump.fun&apos;s normal protocol fees apply to trades.</p>
-            <p><b>I hold 100,000 tokens. Why no card yet?</b> It&apos;s a draw, so not everyone wins every time. You stay in every draw while you hold, and busier coins draw more often.</p>
+            <p><b>I hold 100,000 tokens. Why no card yet?</b> It&apos;s a draw, so not everyone wins every time. You stay in every draw while you hold, and coins take turns for the day&apos;s cards.</p>
             <p><b>Is this financial advice?</b> No. Memecoins are extremely risky. Only use money you can lose.</p>
           </section>
         </article>

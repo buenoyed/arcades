@@ -1,5 +1,5 @@
 import { createHash } from "crypto";
-import { PublicKey, SystemProgram } from "@solana/web3.js";
+import { type Keypair, PublicKey, SystemProgram } from "@solana/web3.js";
 import {
   bitrefillConfigured,
   createSolInvoice,
@@ -215,22 +215,42 @@ const snapshots = new Map<string, Map<string, bigint>>();
 const currentTickets = new Map<string, { list: Ticket[]; total: bigint }>();
 
 const RETRY_AFTER_FAILURE_MS = 3600_000;
+const DAY_MS = 24 * 3600_000;
+
+/** Bitrefill allows 15 gift cards a day on a basic account and 25 once verified. Stay under it with room to spare. */
+function dailyCardLimit() {
+  const value = Number(process.env.BITREFILL_DAILY_CARDS);
+  return Number.isInteger(value) && value > 0 ? value : 12;
+}
 
 /**
- * One card in flight at a time. After Bitrefill fails an order, the next attempt waits an hour and buys only the
- * cheapest card, so a broken Bitrefill account costs one small card per hour instead of a $30 card every round.
+ * One card in flight at a time, spread evenly across the day so the Bitrefill daily card limit is never hit.
+ * After Bitrefill fails an order, the next attempt waits an hour and buys only the cheapest card.
  */
 export function buyingState(): { waiting: string | null; testOnly: boolean } {
   const rewards = listRewards();
   if (rewards.some((reward) => reward.status === "pending")) return { waiting: "Waiting for the last card to be delivered.", testOnly: false };
-  const last = rewards[0];
-  if (last?.status !== "failed") return { waiting: null, testOnly: false };
-  const retryAt = Date.parse(last.createdAt) + RETRY_AFTER_FAILURE_MS;
-  if (Date.now() < retryAt) {
-    const minutes = Math.ceil((retryAt - Date.now()) / 60_000);
-    return { waiting: `Bitrefill failed the last order (${last.error ?? "no reason"}). Trying a small test card in ${minutes} min.`, testOnly: true };
+  const now = Date.now();
+  const limit = dailyCardLimit();
+  const today = rewards.filter((reward) => now - Date.parse(reward.createdAt) < DAY_MS);
+  const at = (ms: number) => `${Math.ceil((ms - now) / 60_000)} min`;
+  if (today.length >= limit) {
+    const times = today.map((reward) => Date.parse(reward.createdAt)).sort((a, b) => a - b);
+    const freesUp = times[today.length - limit] + DAY_MS;
+    return { waiting: `Daily Bitrefill limit used (${today.length}/${limit} cards in 24h). Next card in ${at(freesUp)}.`, testOnly: false };
   }
-  return { waiting: null, testOnly: true };
+  const last = rewards[0];
+  if (!last) return { waiting: null, testOnly: false };
+  const lastAt = Date.parse(last.createdAt);
+  if (last.status === "failed") {
+    if (now < lastAt + RETRY_AFTER_FAILURE_MS) {
+      return { waiting: `Bitrefill failed the last order (${last.error ?? "no reason"}). Trying a small test card in ${at(lastAt + RETRY_AFTER_FAILURE_MS)}.`, testOnly: true };
+    }
+    return { waiting: null, testOnly: true };
+  }
+  const gap = DAY_MS / limit;
+  if (now < lastAt + gap) return { waiting: `Spacing cards out to stay under Bitrefill's daily limit. Next card in ${at(lastAt + gap)}.`, testOnly: false };
+  return { waiting: null, testOnly: false };
 }
 
 export function buyingPausedReason() {
@@ -238,16 +258,29 @@ export function buyingPausedReason() {
   return state.waiting ?? (state.testOnly ? "Next order is a small test card because Bitrefill failed the last one." : null);
 }
 
-/** One draw per coin per round, whenever its rewards wallet can pay for a card. */
+type Candidate = {
+  token: TokenRecord;
+  kind: CardKind;
+  list: Ticket[];
+  total: bigint;
+  wallet: Keypair;
+  available: bigint;
+  card: Denomination;
+  lastCardAt: number;
+};
+
+/** Refreshes every coin's tickets, then buys at most one card per round, for the coin that has waited longest. */
 async function drawAll() {
   const conn = connection();
   const live = bitrefillConfigured();
   const solUsd = live ? await solPriceUsd() : 0;
+  const state = buyingState();
   const menus = new Map<CardKind, Denomination[]>();
   const menu = async (kind: CardKind) => {
     if (!menus.has(kind)) menus.set(kind, await denominations(kind));
     return menus.get(kind)!;
   };
+  const candidates: Candidate[] = [];
 
   for (const token of listTokens()) {
     const kind = cardForCreatorKey(token.creatorKey);
@@ -257,11 +290,10 @@ async function drawAll() {
       const previous = snapshots.get(token.mint);
       snapshots.set(token.mint, new Map(now.map((item) => [item.owner, item.amount])));
       if (!previous) continue;
-      const lastWinner = listRewards().find((reward) => reward.mint === token.mint && reward.status !== "failed")?.winner ?? null;
-      const list = tickets(now, previous, lastWinner);
+      const coinRewards = listRewards().filter((reward) => reward.mint === token.mint && reward.status !== "failed");
+      const list = tickets(now, previous, coinRewards[0]?.winner ?? null);
       const total = list.reduce((sum, item) => sum + item.weight, 0n);
       currentTickets.set(token.mint, { list, total });
-      const state = buyingState();
       if (!live || !solUsd || !list.length || state.waiting) continue;
       const cards = await menu(kind);
       if (!cards.length) continue;
@@ -272,41 +304,51 @@ async function drawAll() {
       const affordable = cards.filter((item) => item.value * CARD_PRICE_BUFFER <= availableUsd);
       const card = state.testOnly ? affordable[0] : affordable[affordable.length - 1];
       if (!card) continue;
-
-      const invoice = await createSolInvoice(kind, card, wallet.publicKey.toBase58());
-      const cost = invoice.lamports + PAYMENT_FEE_LAMPORTS;
-      if (cost > available) continue;
-
-      const { blockhash } = await conn.getLatestBlockhash("finalized");
-      const seed = `${blockhash}:${token.mint}:${invoice.id}`;
-      const { winner } = drawWinner(list, seed);
-      const paymentSignature = await sendServerTransaction(wallet, [
-        SystemProgram.transfer({ fromPubkey: wallet.publicKey, toPubkey: new PublicKey(invoice.address), lamports: invoice.lamports }),
-      ]);
-      recordPool(token.mint, available - cost, 0n);
-      addReward({
-        mint: token.mint,
-        symbol: token.symbol,
-        winner: winner.owner,
-        odds: Number((winner.weight * 10_000n) / total) / 100,
-        eligibleHolders: list.length,
-        seed,
-        card: kind,
-        product: giftCardProduct(kind),
-        valueUsd: card.value,
-        invoiceId: invoice.id,
-        orderId: invoice.orderId,
-        priceLamports: cost.toString(),
-        paymentSignature,
-        status: "pending",
-        secret: null,
-        error: null,
-        deliveredAt: null,
-        revealedAt: null,
-      });
+      const lastCardAt = coinRewards[0] ? Date.parse(coinRewards[0].createdAt) : 0;
+      candidates.push({ token, kind, list, total, wallet, available, card, lastCardAt });
     } catch (error) {
-      console.error("reward draw failed", token.mint, error instanceof Error ? error.message : error);
+      console.error("reward tickets failed", token.mint, error instanceof Error ? error.message : error);
     }
+  }
+
+  candidates.sort((a, b) => a.lastCardAt - b.lastCardAt || Number(b.available - a.available));
+  const pick = candidates[0];
+  if (!pick) return;
+  const { token, kind, list, total, wallet, available, card } = pick;
+  try {
+    const invoice = await createSolInvoice(kind, card, wallet.publicKey.toBase58());
+    const cost = invoice.lamports + PAYMENT_FEE_LAMPORTS;
+    if (cost > available) return;
+
+    const { blockhash } = await conn.getLatestBlockhash("finalized");
+    const seed = `${blockhash}:${token.mint}:${invoice.id}`;
+    const { winner } = drawWinner(list, seed);
+    const paymentSignature = await sendServerTransaction(wallet, [
+      SystemProgram.transfer({ fromPubkey: wallet.publicKey, toPubkey: new PublicKey(invoice.address), lamports: invoice.lamports }),
+    ]);
+    recordPool(token.mint, available - cost, 0n);
+    addReward({
+      mint: token.mint,
+      symbol: token.symbol,
+      winner: winner.owner,
+      odds: Number((winner.weight * 10_000n) / total) / 100,
+      eligibleHolders: list.length,
+      seed,
+      card: kind,
+      product: giftCardProduct(kind),
+      valueUsd: card.value,
+      invoiceId: invoice.id,
+      orderId: invoice.orderId,
+      priceLamports: cost.toString(),
+      paymentSignature,
+      status: "pending",
+      secret: null,
+      error: null,
+      deliveredAt: null,
+      revealedAt: null,
+    });
+  } catch (error) {
+    console.error("reward draw failed", token.mint, error instanceof Error ? error.message : error);
   }
 }
 
