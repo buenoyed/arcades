@@ -16,7 +16,7 @@ import {
 import { feeSharingConfigPda } from "@pump-fun/pump-sdk";
 import { coinCreatorVaultAtaPda, coinCreatorVaultAuthorityPda } from "@pump-fun/pump-swap-sdk";
 import { cardForCreatorKey } from "@/lib/cards";
-import { connection, pump } from "@/lib/solana";
+import { confirmSignature, connection, pump } from "@/lib/solana";
 import { COIN_WALLET_RESERVE_LAMPORTS, CREATOR_SHARE_BPS, existingCoinRewardsAddress } from "@/lib/split";
 import type { TokenRecord } from "@/lib/store";
 import { unlockKeypair } from "@/lib/vault";
@@ -58,7 +58,28 @@ async function pendingFromSplit(token: TokenRecord) {
   return vault + Math.max(0, forwarding - Number(COIN_WALLET_RESERVE_LAMPORTS));
 }
 
-export async function creatorBalances(walletAddress: string, tokens: TokenRecord[] = []): Promise<CreatorBalances> {
+const balanceCache = globalThis as unknown as { __arcadesBalances?: Map<string, { at: number; value: Promise<CreatorBalances> }> };
+
+/** Cached for a few seconds so busy pages don't re-read the same vaults on every view. */
+export function creatorBalances(walletAddress: string, tokens: TokenRecord[] = []): Promise<CreatorBalances> {
+  const cache = (balanceCache.__arcadesBalances ??= new Map());
+  const key = `${walletAddress}:${tokens.filter((token) => token.split).map((token) => token.mint).join(",")}`;
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < 20_000) return hit.value;
+  const value = readCreatorBalances(walletAddress, tokens);
+  cache.set(key, { at: Date.now(), value });
+  value.catch(() => cache.delete(key));
+  if (cache.size > 500) cache.delete(cache.keys().next().value!);
+  return value;
+}
+
+export function forgetCreatorBalances(walletAddress: string) {
+  for (const key of balanceCache.__arcadesBalances?.keys() ?? []) {
+    if (key.startsWith(`${walletAddress}:`)) balanceCache.__arcadesBalances!.delete(key);
+  }
+}
+
+async function readCreatorBalances(walletAddress: string, tokens: TokenRecord[]): Promise<CreatorBalances> {
   const creator = new PublicKey(walletAddress);
   const [curve, amm, wallet, pending] = await Promise.all([
     pump().getCreatorVaultBalance(creator).then((value) => value.toNumber()).catch(() => 0),
@@ -178,8 +199,10 @@ export async function withdrawCreatorWallet(creatorKey: string, walletAddress: s
   const transaction = new VersionedTransaction(message);
   transaction.sign([keypair]);
   const signature = await conn.sendTransaction(transaction, { maxRetries: 3 });
-  const result = await conn.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, "confirmed");
-  if (result.value.err) throw new Error("Withdraw failed on-chain.");
+  await confirmSignature(signature, lastValidBlockHeight).catch((error) => {
+    throw new Error(String(error?.message).startsWith("Transaction failed") ? "Withdraw failed on-chain." : error.message);
+  });
+  forgetCreatorBalances(walletAddress);
   return { signature, lamports: amount };
 }
 

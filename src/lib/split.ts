@@ -10,7 +10,7 @@ import {
 import { NATIVE_MINT } from "@solana/spl-token";
 import { PUMP_SDK, bondingCurvePda, canonicalPumpPoolPda, feeSharingConfigPda } from "@pump-fun/pump-sdk";
 import { cardForCreatorKey } from "@/lib/cards";
-import { connection, pump } from "@/lib/solana";
+import { confirmSignature, connection, pump } from "@/lib/solana";
 import { getToken, updateToken, type TokenRecord } from "@/lib/store";
 import { getOrCreateVault, readVault, unlockKeypair } from "@/lib/vault";
 
@@ -68,8 +68,7 @@ export async function sendServerTransaction(payer: Keypair, instructions: Transa
   const tx = new VersionedTransaction(message);
   tx.sign([payer, ...signers.filter((item) => !item.publicKey.equals(payer.publicKey))]);
   const signature = await conn.sendTransaction(tx, { maxRetries: 3 });
-  const result = await conn.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, "confirmed");
-  if (result.value.err) throw new Error(`Transaction failed: ${JSON.stringify(result.value.err)}`);
+  await confirmSignature(signature, lastValidBlockHeight);
   return signature;
 }
 

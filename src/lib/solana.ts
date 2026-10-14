@@ -8,11 +8,69 @@ const globalSolana = globalThis as unknown as {
   __arcadesSolPrice?: { usd: number; at: number };
 };
 
+/** Requests per second the RPC plan allows; everything server-side shares this budget. */
+const RPC_RPS = Math.max(1, Number(process.env.RPC_RPS) || 8);
+const RPC_CONCURRENCY = 4;
+
+const limiter = globalThis as unknown as { __arcadesRpc?: { queue: Array<() => void>; active: number; next: number } };
+
+function slot() {
+  const state = (limiter.__arcadesRpc ??= { queue: [], active: 0, next: 0 });
+  return new Promise<() => void>((resolve) => {
+    const start = () => {
+      state.active += 1;
+      const wait = Math.max(0, state.next - Date.now());
+      state.next = Math.max(Date.now(), state.next) + 1000 / RPC_RPS;
+      setTimeout(() => resolve(release), wait);
+    };
+    const release = () => {
+      state.active -= 1;
+      state.queue.shift()?.();
+    };
+    if (state.active < RPC_CONCURRENCY) start();
+    else state.queue.push(start);
+  });
+}
+
+/** fetch for the RPC: rate limited, and retries 429s quietly with backoff. */
+export async function rpcFetch(input: RequestInfo | URL, init?: RequestInit) {
+  for (let attempt = 0; ; attempt += 1) {
+    const release = await slot();
+    let res: Response;
+    try {
+      res = await fetch(input, init);
+    } finally {
+      release();
+    }
+    if (res.status !== 429 || attempt >= 5) return res;
+    const retryAfter = Number(res.headers.get("retry-after")) * 1000;
+    await new Promise((resolve) => setTimeout(resolve, retryAfter || 500 * 2 ** attempt));
+  }
+}
+
 export function connection() {
   if (!globalSolana.__arcadesConnection) {
-    globalSolana.__arcadesConnection = new Connection(rpcUrl(), "confirmed");
+    globalSolana.__arcadesConnection = new Connection(rpcUrl(), {
+      commitment: "confirmed",
+      disableRetryOnRateLimit: true,
+      fetch: rpcFetch as typeof fetch,
+    });
   }
   return globalSolana.__arcadesConnection;
+}
+
+/** Polls for confirmation instead of opening a websocket (which the RPC rate limits too). */
+export async function confirmSignature(signature: string, lastValidBlockHeight: number) {
+  const conn = connection();
+  for (let i = 0; i < 60; i += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    const { value } = await conn.getSignatureStatuses([signature]);
+    const status = value[0];
+    if (status?.err) throw new Error(`Transaction failed: ${JSON.stringify(status.err)}`);
+    if (status?.confirmationStatus === "confirmed" || status?.confirmationStatus === "finalized") return;
+    if (i % 5 === 4 && (await conn.getBlockHeight("confirmed")) > lastValidBlockHeight) break;
+  }
+  throw new Error("Transaction expired before it confirmed. Try again.");
 }
 
 export function pump() {

@@ -39,10 +39,20 @@ async function dexscreener(mints: string[]) {
   return out;
 }
 
+const globalCache = globalThis as unknown as { __arcadesPumpGlobal?: { at: number; value: Awaited<ReturnType<ReturnType<typeof pump>["fetchGlobal"]>> } };
+
+async function pumpGlobal() {
+  const hit = globalCache.__arcadesPumpGlobal;
+  if (hit && Date.now() - hit.at < 10 * 60_000) return hit.value;
+  const value = await pump().fetchGlobal().catch(() => null);
+  if (value) globalCache.__arcadesPumpGlobal = { at: Date.now(), value };
+  return value ?? hit?.value ?? null;
+}
+
 async function liveData(mints: string[]) {
   const result = new Map<string, Partial<MarketToken>>();
   if (!mints.length) return result;
-  const [sol, global] = await Promise.all([solPriceUsd(), pump().fetchGlobal().catch(() => null)]);
+  const [sol, global] = await Promise.all([solPriceUsd(), pumpGlobal()]);
   const initialReal = global?.initialRealTokenReserves;
 
   for (let i = 0; i < mints.length; i += 100) {

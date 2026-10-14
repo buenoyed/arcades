@@ -13,7 +13,7 @@ import { cardForCreatorKey, type CardKind } from "@/lib/cards";
 import { encryptSecret } from "@/lib/crypto";
 import { MIN_HOLDING_TOKENS, REWARDS_ROUND_MINUTES as ROUND_MINUTES, rpcUrl } from "@/lib/env";
 import { ensureLaunchTable, verifyLaunched } from "@/lib/launch";
-import { connection, solPriceUsd } from "@/lib/solana";
+import { connection, rpcFetch, solPriceUsd } from "@/lib/solana";
 import {
   COIN_WALLET_RESERVE_LAMPORTS,
   COIN_WALLET_SEED_LAMPORTS,
@@ -61,7 +61,7 @@ type Ticket = { owner: string; held: bigint; weight: bigint };
 async function holders(mint: string): Promise<Holder[]> {
   const byOwner = new Map<string, bigint>();
   for (let page = 1; page <= 20; page += 1) {
-    const res = await fetch(rpcUrl(), {
+    const res = await rpcFetch(rpcUrl(), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ jsonrpc: "2.0", id: "holders", method: "getTokenAccounts", params: { mint, page, limit: 1000 } }),

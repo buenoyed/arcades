@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { json, requireOrigin, unauthorized } from "@/lib/api";
-import { confirmedSignature } from "@/lib/claim";
+import { confirmedSignature, forgetCreatorBalances } from "@/lib/claim";
 import { sessionOwns } from "@/lib/session";
 import { isAddress } from "@/lib/solana";
 import { addClaim, getCreator } from "@/lib/store";
@@ -24,6 +24,7 @@ export async function POST(request: Request) {
   for (let attempt = 0; attempt < 10; attempt += 1) {
     if (await confirmedSignature(signature).catch(() => false)) {
       addClaim({ kind: "claim", creatorKey: key, walletAddress: creator.walletAddress, destination, lamports: String(lamports), signature });
+      forgetCreatorBalances(creator.walletAddress);
       return json({ ok: true });
     }
     await new Promise((resolve) => setTimeout(resolve, 1500));
