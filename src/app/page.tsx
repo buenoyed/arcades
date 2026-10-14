@@ -216,7 +216,6 @@ export default async function Home() {
             {TOKEN_CA && <Copy value={TOKEN_CA} label="CA" />}
           </span>
           <span className="row" style={{ gap: "1.2rem" }}>
-            {TOKEN_CA && <Copy value={TOKEN_CA} label="CA" full />}
             <MadeBy />
             <Link href="/docs">DOCS</Link>
             <a href="#intro">↑ TOP</a>
