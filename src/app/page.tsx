@@ -1,10 +1,8 @@
 import Link from "next/link";
 import { CoinCard } from "@/components/coin-card";
-import { Copy } from "@/components/copy";
-import { MadeBy } from "@/components/footer";
+import { FooterBar } from "@/components/footer";
 import { FundForm } from "@/components/fund-form";
 import { Intro } from "@/components/intro/intro";
-import { TOKEN_CA } from "@/lib/env";
 import { ProviderLogo } from "@/components/logo";
 import { listedTokens, marketTokens } from "@/lib/markets";
 import { ACTIVE_PROVIDERS } from "@/lib/providers";
@@ -210,17 +208,7 @@ export default async function Home() {
           </div>
           <p className="end__press">PRESS START</p>
         </div>
-        <footer className="foot wrap">
-          <span className="row" style={{ gap: "1rem" }}>
-            <span>© ARCADES · BUILT ON PUMP.FUN</span>
-            {TOKEN_CA && <Copy value={TOKEN_CA} label="CA" />}
-          </span>
-          <span className="row" style={{ gap: "1.2rem" }}>
-            <MadeBy />
-            <Link href="/docs">DOCS</Link>
-            <a href="#intro">↑ TOP</a>
-          </span>
-        </footer>
+        <FooterBar flush />
       </section>
 
       <Intro />

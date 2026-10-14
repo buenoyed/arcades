@@ -15,8 +15,12 @@ export function MadeBy() {
 
 export function Footer() {
   if (usePathname() === "/") return null;
+  return <FooterBar />;
+}
+
+export function FooterBar({ flush = false }: { flush?: boolean }) {
   return (
-    <footer className="ftr">
+    <footer className="ftr" style={flush ? { marginTop: 0 } : undefined}>
       <div className="wrap ftr__in">
         <span className="row" style={{ gap: "1rem" }}>
           <span className="silk">ARCADES © {new Date().getFullYear()}</span>
