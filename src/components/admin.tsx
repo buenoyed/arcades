@@ -14,7 +14,7 @@ export function AdminLogin() {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/admin/session", {
+      const res = await fetch("/api/k4c69dabece1797/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ key }),
@@ -50,7 +50,7 @@ export function AdminLogin() {
 export function AdminLogout() {
   const router = useRouter();
   async function logout() {
-    await fetch("/api/admin/session", { method: "DELETE" });
+    await fetch("/api/k4c69dabece1797/session", { method: "DELETE" });
     router.refresh();
   }
   return <button className="btn btn--sm btn--ghost" onClick={logout}>Sign out</button>;
@@ -68,7 +68,7 @@ export function ApplicationActions({ id, status, notes }: { id: string; status: 
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`/api/admin/applications/${id}`, {
+      const res = await fetch(`/api/k4c69dabece1797/applications/${id}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: next, notes: draft }),
