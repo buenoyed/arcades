@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CoinCard } from "@/components/coin-card";
 import { Copy } from "@/components/copy";
 import { MadeBy } from "@/components/footer";
+import { FundForm } from "@/components/fund-form";
 import { Intro } from "@/components/intro/intro";
 import { TOKEN_CA } from "@/lib/env";
 import { ProviderLogo } from "@/components/logo";
@@ -161,6 +162,39 @@ export default async function Home() {
                 <span>{item.blurb}</span>
               </Link>
             ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="sec fund" id="fund">
+        <div className="wrap">
+          <p className="eyebrow" data-reveal>// level up</p>
+          <h2 className="huge" data-reveal data-glitch="DEVELOPMENT FUND">DEVELOPMENT FUND</h2>
+          <div className="fund__grid">
+            <div className="fund__info" data-reveal>
+              <p>
+                Got a game idea? ARCADES backs indie devs. Apply below and we'll review your pitch.
+                Selected projects get funded through coin launches where <strong>50% of all trading fees go directly to development</strong>.
+              </p>
+              <h3>How it works</h3>
+              <ul>
+                <li>Submit your game idea and background</li>
+                <li>We review and reach out if it's a fit</li>
+                <li>We launch a coin for your project</li>
+                <li>Every trade funds your development</li>
+                <li>Build your game, grow your community</li>
+              </ul>
+              <h3>What we look for</h3>
+              <ul>
+                <li>Creative and original game concepts</li>
+                <li>Passionate devs who ship</li>
+                <li>Ideas that can build a community</li>
+                <li>Any stage: concept to playable demo</li>
+              </ul>
+            </div>
+            <div data-reveal>
+              <FundForm />
+            </div>
           </div>
         </div>
       </section>

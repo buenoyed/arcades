@@ -419,6 +419,25 @@ body.is-live .cue{opacity:1}
 .foot{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;border-top:1px solid var(--line);padding:1.4rem 0 1.6rem;font-family:var(--f-px);font-size:.5rem;color:var(--dim);letter-spacing:.1em}
 .foot a:hover{color:#fff}
 
+/* ---- fund form ---- */
+.fund{background:linear-gradient(180deg,rgba(255,200,50,.04) 0%,transparent 60%)}
+.fund__grid{display:grid;grid-template-columns:1fr 1.2fr;gap:3rem;align-items:start}
+.fund__info{position:sticky;top:6rem}
+.fund__info h3{font-family:var(--f-px);font-weight:400;font-size:1.1rem;margin:1.5rem 0 .8rem}
+.fund__info p{margin:0 0 1rem;line-height:1.7}
+.fund__info ul{margin:0;padding-left:1.2rem;line-height:1.8}
+.fund__info li::marker{color:var(--dim)}
+.fund-form{display:flex;flex-direction:column;gap:1.2rem;padding:2rem;border:2px solid var(--line);background:rgba(0,0,0,.5)}
+.fund-form--success{align-items:center;text-align:center;padding:3rem 2rem}
+.fund-form__check{width:48px;height:48px;color:#4ade80;margin-bottom:.5rem}
+.fund-form--success h3{font-family:var(--f-px);font-weight:400;margin:0 0 .5rem}
+.fund-form__row{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.fund-form__field{display:flex;flex-direction:column;gap:.4rem}
+.fund-form__field label{font-family:var(--f-silk);font-size:.85rem;color:var(--dim)}
+.fund-form__field textarea{resize:vertical;min-height:80px}
+@media (max-width:900px){.fund__grid{grid-template-columns:1fr}.fund__info{position:static}}
+@media (max-width:520px){.fund-form__row{grid-template-columns:1fr}}
+
 @media (max-width:900px){
   .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
   .about__grid{grid-template-columns:1fr}
