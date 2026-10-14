@@ -161,7 +161,8 @@ async function sharedLaunchAccounts() {
     return accountsOf([...computeBudget(1), ...create, ...buy]);
   };
   const [first, second] = await Promise.all([sample(), sample()]);
-  return [...first].filter((key) => second.has(key)).map((key) => new PublicKey(key));
+  const feeRecipients = new Set([global.feeRecipient, ...(global.feeRecipients ?? [])].map((key) => key.toBase58()));
+  return [...first].filter((key) => second.has(key) && !feeRecipients.has(key)).map((key) => new PublicKey(key));
 }
 
 let tableCache: { account: AddressLookupTableAccount; at: number } | null = null;
