@@ -66,7 +66,7 @@ export default async function CoinPage({ params, searchParams }: Props) {
   const cardWallet = existingCoinRewardsAddress(record.mint);
   const card = cardForCreatorKey(record.creatorKey);
   const winners = listRewards()
-    .filter((reward) => reward.mint === record.mint && reward.status !== "failed")
+    .filter((reward) => reward.mint === record.mint && reward.status === "delivered")
     .slice(0, 5);
 
   return (

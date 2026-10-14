@@ -348,6 +348,7 @@ export async function rewardsOverview() {
     })
     .sort((a, b) => b.totalUsd - a.totalUsd);
   const draws = listRewards()
+    .filter((reward) => reward.status === "delivered")
     .slice(0, 40)
     .map((reward) => ({
       id: reward.id,
@@ -391,7 +392,7 @@ export function walletRewards(wallet: string) {
   }
   return {
     coins: coins.sort((a, b) => b.odds - a.odds),
-    wins: listRewards().filter((reward) => reward.winner === wallet).length,
+    wins: listRewards().filter((reward) => reward.winner === wallet && reward.status === "delivered").length,
   };
 }
 

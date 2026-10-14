@@ -40,7 +40,7 @@ export async function POST(request: Request) {
   if (!validSignature(address, message, signature)) return json({ error: "Signature doesn't match this wallet." }, 401);
 
   const now = new Date().toISOString();
-  const prizes = rewardsForWallet(address).map((reward) => {
+  const prizes = rewardsForWallet(address).filter((reward) => reward.status === "delivered").map((reward) => {
     let redemption: { code: string | null; pin: string | null; link: string | null; instructions: string | null } | null = null;
     if (reward.status === "delivered" && reward.secret) {
       redemption = JSON.parse(decryptSecret(reward.secret));
