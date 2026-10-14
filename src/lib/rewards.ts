@@ -214,15 +214,28 @@ const snapshots = new Map<string, Map<string, bigint>>();
 /** The latest draw tickets per coin, for showing holders their odds. */
 const currentTickets = new Map<string, { list: Ticket[]; total: bigint }>();
 
-const FAILURE_PAUSE_MS = 24 * 3600_000;
+const RETRY_AFTER_FAILURE_MS = 3600_000;
 
-/** Why card buying is on hold: one card in flight at a time, and a day off after Bitrefill fails an order. */
-export function buyingPausedReason() {
+/**
+ * One card in flight at a time. After Bitrefill fails an order, the next attempt waits an hour and buys only the
+ * cheapest card, so a broken Bitrefill account costs one small card per hour instead of a $30 card every round.
+ */
+export function buyingState(): { waiting: string | null; testOnly: boolean } {
   const rewards = listRewards();
-  if (rewards.some((reward) => reward.status === "pending")) return "Waiting for the last card to be delivered.";
-  const failure = rewards.find((reward) => reward.status === "failed" && Date.now() - Date.parse(reward.createdAt) < FAILURE_PAUSE_MS);
-  if (failure) return `Paused for 24h after Bitrefill failed an order (${failure.error ?? "no reason"}).`;
-  return null;
+  if (rewards.some((reward) => reward.status === "pending")) return { waiting: "Waiting for the last card to be delivered.", testOnly: false };
+  const last = rewards[0];
+  if (last?.status !== "failed") return { waiting: null, testOnly: false };
+  const retryAt = Date.parse(last.createdAt) + RETRY_AFTER_FAILURE_MS;
+  if (Date.now() < retryAt) {
+    const minutes = Math.ceil((retryAt - Date.now()) / 60_000);
+    return { waiting: `Bitrefill failed the last order (${last.error ?? "no reason"}). Trying a small test card in ${minutes} min.`, testOnly: true };
+  }
+  return { waiting: null, testOnly: true };
+}
+
+export function buyingPausedReason() {
+  const state = buyingState();
+  return state.waiting ?? (state.testOnly ? "Next order is a small test card because Bitrefill failed the last one." : null);
 }
 
 /** One draw per coin per round, whenever its rewards wallet can pay for a card. */
@@ -244,18 +257,20 @@ async function drawAll() {
       const previous = snapshots.get(token.mint);
       snapshots.set(token.mint, new Map(now.map((item) => [item.owner, item.amount])));
       if (!previous) continue;
-      const lastWinner = listRewards().find((reward) => reward.mint === token.mint)?.winner ?? null;
+      const lastWinner = listRewards().find((reward) => reward.mint === token.mint && reward.status !== "failed")?.winner ?? null;
       const list = tickets(now, previous, lastWinner);
       const total = list.reduce((sum, item) => sum + item.weight, 0n);
       currentTickets.set(token.mint, { list, total });
-      if (!live || !solUsd || !list.length || buyingPausedReason()) continue;
+      const state = buyingState();
+      if (!live || !solUsd || !list.length || state.waiting) continue;
       const cards = await menu(kind);
       if (!cards.length) continue;
 
       const wallet = coinRewardsKeypair(token.mint);
       const available = BigInt(await conn.getBalance(wallet.publicKey, "confirmed")) - COIN_WALLET_RESERVE_LAMPORTS;
       const availableUsd = (Number(available) / 1e9) * solUsd;
-      const card = [...cards].reverse().find((item) => item.value * CARD_PRICE_BUFFER <= availableUsd);
+      const affordable = cards.filter((item) => item.value * CARD_PRICE_BUFFER <= availableUsd);
+      const card = state.testOnly ? affordable[0] : affordable[affordable.length - 1];
       if (!card) continue;
 
       const invoice = await createSolInvoice(kind, card, wallet.publicKey.toBase58());

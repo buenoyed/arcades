@@ -65,7 +65,9 @@ export default async function CoinPage({ params, searchParams }: Props) {
   const totalUsd = (Number(pool?.totalLamports ?? 0) / 1e9) * solUsd;
   const cardWallet = existingCoinRewardsAddress(record.mint);
   const card = cardForCreatorKey(record.creatorKey);
-  const winners = listRewards().filter((reward) => reward.mint === record.mint).slice(0, 5);
+  const winners = listRewards()
+    .filter((reward) => reward.mint === record.mint && reward.status !== "failed")
+    .slice(0, 5);
 
   return (
     <section className="section">
