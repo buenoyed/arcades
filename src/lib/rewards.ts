@@ -184,8 +184,8 @@ async function settleRewards() {
       const invoice = await invoiceStatus(reward.invoiceId);
       const orderId = reward.orderId ?? invoice.orders?.[0]?.id ?? null;
       // Bitrefill refunds failed orders to the coin's rewards wallet, so the prize money returns on its own.
-      if (["denied", "blocked", "payment_error", "expired", "cancelled"].includes(invoice.status)) {
-        updateReward(reward.id, { status: "failed", error: `Invoice ${invoice.status}` });
+      if (["denied", "blocked", "payment_error", "expired", "cancelled", "all_error"].includes(invoice.status)) {
+        updateReward(reward.id, { status: "failed", orderId, error: `Bitrefill invoice ${invoice.status}` });
         continue;
       }
       if (!orderId) continue;
@@ -199,8 +199,8 @@ async function settleRewards() {
           deliveredAt: new Date().toISOString(),
           error: null,
         });
-      } else if (order.status === "failed" || order.status === "refunded") {
-        updateReward(reward.id, { status: "failed", orderId, error: `Order ${order.status}` });
+      } else if (["failed", "refunded", "permanent_failure"].includes(order.status)) {
+        updateReward(reward.id, { status: "failed", orderId, error: `Bitrefill order ${order.status}` });
       } else if (!reward.orderId) {
         updateReward(reward.id, { orderId });
       }
@@ -213,6 +213,17 @@ async function settleRewards() {
 const snapshots = new Map<string, Map<string, bigint>>();
 /** The latest draw tickets per coin, for showing holders their odds. */
 const currentTickets = new Map<string, { list: Ticket[]; total: bigint }>();
+
+const FAILURE_PAUSE_MS = 24 * 3600_000;
+
+/** Why card buying is on hold: one card in flight at a time, and a day off after Bitrefill fails an order. */
+export function buyingPausedReason() {
+  const rewards = listRewards();
+  if (rewards.some((reward) => reward.status === "pending")) return "Waiting for the last card to be delivered.";
+  const failure = rewards.find((reward) => reward.status === "failed" && Date.now() - Date.parse(reward.createdAt) < FAILURE_PAUSE_MS);
+  if (failure) return `Paused for 24h after Bitrefill failed an order (${failure.error ?? "no reason"}).`;
+  return null;
+}
 
 /** One draw per coin per round, whenever its rewards wallet can pay for a card. */
 async function drawAll() {
@@ -237,7 +248,7 @@ async function drawAll() {
       const list = tickets(now, previous, lastWinner);
       const total = list.reduce((sum, item) => sum + item.weight, 0n);
       currentTickets.set(token.mint, { list, total });
-      if (!live || !solUsd || !list.length) continue;
+      if (!live || !solUsd || !list.length || buyingPausedReason()) continue;
       const cards = await menu(kind);
       if (!cards.length) continue;
 

@@ -5,6 +5,7 @@ import { AdminLogin, AdminLogout, ApplicationActions } from "@/components/admin"
 import { Copy } from "@/components/copy";
 import { adminEnabled, isAdmin } from "@/lib/admin";
 import { formatSol, formatUsd, shortAddress, timeAgo } from "@/lib/format";
+import { buyingPausedReason } from "@/lib/rewards";
 import {
   getLaunchTable,
   listClaims,
@@ -20,7 +21,7 @@ import {
 export const metadata: Metadata = { title: "Admin", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-const sol = (lamports: string | number) => `${formatSol(Number(lamports))} SOL`;
+const sol = (lamports: string | number) => formatSol(Number(lamports));
 
 function Solscan({ value, kind = "account" }: { value: string; kind?: "account" | "tx" }) {
   return (
@@ -62,6 +63,7 @@ export default async function AdminPage() {
   const pools = Object.entries(listPools());
   const creators = [...listCreators()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const status = rewardsStatus();
+  const paused = buyingPausedReason();
   const symbols = new Map(tokens.map((t) => [t.mint, t.symbol]));
   const claimedLamports = claims.reduce((sum, c) => sum + BigInt(c.lamports), 0n);
 
@@ -91,6 +93,7 @@ export default async function AdminPage() {
           {status.lastError ? <span style={{ color: "var(--down)" }}> · last error: {status.lastError}</span> : " · no errors"}
           {" · "}launch table {getLaunchTable() ? <Solscan value={getLaunchTable()!} /> : "not created yet"}
         </div>
+        {paused && <div className="notice notice--err">Gift card buying on hold: {paused}</div>}
 
         <div className="stack">
           <p className="kicker">FUND APPLICATIONS ({applications.length})</p>
@@ -261,6 +264,7 @@ export default async function AdminPage() {
                   <span className={r.status === "delivered" ? "tag tag--ok" : "tag"}>
                     {r.status}
                     {r.revealedAt ? " · seen" : ""}
+                    {r.status === "failed" && r.error ? ` · ${r.error}` : ""}
                   </span>
                   <span className="dim">{timeAgo(r.createdAt)}</span>
                 </div>

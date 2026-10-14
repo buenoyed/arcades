@@ -9,7 +9,7 @@ import { rewardsOverview } from "@/lib/rewards";
 export const metadata: Metadata = { title: "Holder rewards" };
 export const dynamic = "force-dynamic";
 
-const STATUS: Record<string, string> = { delivered: "Sent", pending: "Buying card", failed: "Refunded" };
+const STATUS: Record<string, string> = { delivered: "Sent", pending: "Buying card", failed: "Failed" };
 
 export default async function RewardsPage() {
   const overview = await rewardsOverview();
