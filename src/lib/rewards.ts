@@ -1,14 +1,13 @@
 import { createHash } from "crypto";
 import { type Keypair, PublicKey, SystemProgram } from "@solana/web3.js";
 import {
-  bitrefillConfigured,
-  createSolInvoice,
-  denominations,
-  giftCardProduct,
-  invoiceStatus,
-  orderRedemption,
-  type Denomination,
-} from "@/lib/bitrefill";
+  CARD_VALUE_USD,
+  cardOrderStatus,
+  cardProduct,
+  createCardOrder,
+  cryptorefillsConfigured,
+  validateCard,
+} from "@/lib/cryptorefills";
 import { cardForCreatorKey, type CardKind } from "@/lib/cards";
 import { encryptSecret } from "@/lib/crypto";
 import { MIN_HOLDING_TOKENS, REWARDS_ROUND_MINUTES as ROUND_MINUTES, rpcUrl } from "@/lib/env";
@@ -48,11 +47,10 @@ const TOKEN_UNIT = 10n ** BigInt(TOKEN_DECIMALS);
 const MIN_HOLDING = BigInt(MIN_HOLDING_TOKENS) * TOKEN_UNIT;
 /** Skip payouts smaller than this; they would mostly pay network fees. */
 const MIN_DISTRIBUTE_LAMPORTS = 2_000_000;
-/** Bitrefill's markup plus SOL price movement between quote and payment. */
-const CARD_PRICE_BUFFER = 1.15;
-/** Network fee for paying a Bitrefill invoice. */
+/** Room for Cryptorefills' small markup and SOL price movement; the exact price is checked before paying. */
+const CARD_PRICE_BUFFER = 1.05;
+/** Network fee for paying a Cryptorefills order. */
 const PAYMENT_FEE_LAMPORTS = 20_000n;
-const SMALLEST_CARD_USD = 5;
 
 type Holder = { owner: string; amount: bigint };
 type Ticket = { owner: string; held: bigint; weight: bigint };
@@ -179,30 +177,20 @@ async function distributeAll() {
 
 async function settleRewards() {
   for (const reward of listRewards()) {
-    if (reward.status !== "pending") continue;
+    if (reward.status !== "pending" || reward.provider !== "cryptorefills") continue;
     try {
-      const invoice = await invoiceStatus(reward.invoiceId);
-      const orderId = reward.orderId ?? invoice.orders?.[0]?.id ?? null;
-      // Bitrefill refunds failed orders to the coin's rewards wallet, so the prize money returns on its own.
-      if (["denied", "blocked", "payment_error", "expired", "cancelled", "all_error"].includes(invoice.status)) {
-        updateReward(reward.id, { status: "failed", orderId, error: `Bitrefill invoice ${invoice.status}` });
-        continue;
-      }
-      if (!orderId) continue;
-      const order = await orderRedemption(orderId);
-      const redeemable = order.redemption && (order.redemption.code || order.redemption.pin || order.redemption.link);
-      if (redeemable) {
+      const order = await cardOrderStatus(reward.invoiceId);
+      if (order.redemption) {
         updateReward(reward.id, {
           status: "delivered",
-          orderId,
           secret: encryptSecret(JSON.stringify(order.redemption)),
           deliveredAt: new Date().toISOString(),
           error: null,
         });
-      } else if (["failed", "refunded", "permanent_failure"].includes(order.status)) {
-        updateReward(reward.id, { status: "failed", orderId, error: `Bitrefill order ${order.status}` });
-      } else if (!reward.orderId) {
-        updateReward(reward.id, { orderId });
+      } else if (order.failed) {
+        updateReward(reward.id, { status: "failed", error: `Cryptorefills order ${order.state}` });
+      } else if (order.state && order.state !== reward.error) {
+        updateReward(reward.id, { error: order.state });
       }
     } catch (error) {
       console.error("reward settle failed", reward.id, error instanceof Error ? error.message : error);
@@ -215,47 +203,23 @@ const snapshots = new Map<string, Map<string, bigint>>();
 const currentTickets = new Map<string, { list: Ticket[]; total: bigint }>();
 
 const RETRY_AFTER_FAILURE_MS = 3600_000;
-const DAY_MS = 24 * 3600_000;
+/** Orders paid but not yet delivered, across all coins. More than this means something is stuck. */
+const MAX_IN_FLIGHT = 3;
 
-/** Bitrefill allows 15 gift cards a day on a basic account and 25 once verified. Stay under it with room to spare. */
-function dailyCardLimit() {
-  const value = Number(process.env.BITREFILL_DAILY_CARDS);
-  return Number.isInteger(value) && value > 0 ? value : 12;
-}
+const inFlight = () => listRewards().filter((reward) => reward.status === "pending" && reward.provider === "cryptorefills");
 
-/**
- * One card in flight at a time, spread evenly across the day so the Bitrefill daily card limit is never hit.
- * After Bitrefill fails an order, the next attempt waits an hour and buys only the cheapest card.
- */
-export function buyingState(): { waiting: string | null; testOnly: boolean } {
-  const rewards = listRewards();
-  if (rewards.some((reward) => reward.status === "pending")) return { waiting: "Waiting for the last card to be delivered.", testOnly: false };
-  const now = Date.now();
-  const limit = dailyCardLimit();
-  const today = rewards.filter((reward) => now - Date.parse(reward.createdAt) < DAY_MS);
-  const at = (ms: number) => `${Math.ceil((ms - now) / 60_000)} min`;
-  if (today.length >= limit) {
-    const times = today.map((reward) => Date.parse(reward.createdAt)).sort((a, b) => a - b);
-    const freesUp = times[today.length - limit] + DAY_MS;
-    return { waiting: `Daily Bitrefill limit used (${today.length}/${limit} cards in 24h). Next card in ${at(freesUp)}.`, testOnly: false };
-  }
-  const last = rewards[0];
-  if (!last) return { waiting: null, testOnly: false };
-  const lastAt = Date.parse(last.createdAt);
-  if (last.status === "failed") {
-    if (now < lastAt + RETRY_AFTER_FAILURE_MS) {
-      return { waiting: `Bitrefill failed the last order (${last.error ?? "no reason"}). Trying a small test card in ${at(lastAt + RETRY_AFTER_FAILURE_MS)}.`, testOnly: true };
-    }
-    return { waiting: null, testOnly: true };
-  }
-  const gap = DAY_MS / limit;
-  if (now < lastAt + gap) return { waiting: `Spacing cards out to stay under Bitrefill's daily limit. Next card in ${at(lastAt + gap)}.`, testOnly: false };
-  return { waiting: null, testOnly: false };
-}
-
+/** Why no card can be bought this round, or null. Each coin still waits for its own last card to arrive. */
 export function buyingPausedReason() {
-  const state = buyingState();
-  return state.waiting ?? (state.testOnly ? "Next order is a small test card because Bitrefill failed the last one." : null);
+  if (!cryptorefillsConfigured()) return "Set CRYPTOREFILLS_EMAIL to start buying cards.";
+  const now = Date.now();
+  const pending = inFlight();
+  if (pending.length >= MAX_IN_FLIGHT) return `${pending.length} cards are still being delivered. Waiting for them first.`;
+  const last = listRewards().find((reward) => reward.provider === "cryptorefills");
+  if (last?.status === "failed") {
+    const retryAt = Date.parse(last.createdAt) + RETRY_AFTER_FAILURE_MS;
+    if (now < retryAt) return `Cryptorefills failed the last order (${last.error ?? "no reason"}). Trying again in ${Math.ceil((retryAt - now) / 60_000)} min.`;
+  }
+  return null;
 }
 
 type Candidate = {
@@ -265,21 +229,16 @@ type Candidate = {
   total: bigint;
   wallet: Keypair;
   available: bigint;
-  card: Denomination;
   lastCardAt: number;
 };
 
 /** Refreshes every coin's tickets, then buys at most one card per round, for the coin that has waited longest. */
-async function drawAll() {
+async function drawAll(): Promise<string | undefined> {
   const conn = connection();
-  const live = bitrefillConfigured();
+  const live = cryptorefillsConfigured();
   const solUsd = live ? await solPriceUsd() : 0;
-  const state = buyingState();
-  const menus = new Map<CardKind, Denomination[]>();
-  const menu = async (kind: CardKind) => {
-    if (!menus.has(kind)) menus.set(kind, await denominations(kind));
-    return menus.get(kind)!;
-  };
+  const paused = buyingPausedReason();
+  const busy = new Set(inFlight().map((reward) => reward.mint));
   const candidates: Candidate[] = [];
 
   for (const token of listTokens()) {
@@ -294,18 +253,13 @@ async function drawAll() {
       const list = tickets(now, previous, coinRewards[0]?.winner ?? null);
       const total = list.reduce((sum, item) => sum + item.weight, 0n);
       currentTickets.set(token.mint, { list, total });
-      if (!live || !solUsd || !list.length || state.waiting) continue;
-      const cards = await menu(kind);
-      if (!cards.length) continue;
+      if (!live || !solUsd || !list.length || paused || busy.has(token.mint)) continue;
 
       const wallet = coinRewardsKeypair(token.mint);
       const available = BigInt(await conn.getBalance(wallet.publicKey, "confirmed")) - COIN_WALLET_RESERVE_LAMPORTS;
-      const availableUsd = (Number(available) / 1e9) * solUsd;
-      const affordable = cards.filter((item) => item.value * CARD_PRICE_BUFFER <= availableUsd);
-      const card = state.testOnly ? affordable[0] : affordable[affordable.length - 1];
-      if (!card) continue;
+      if ((Number(available) / 1e9) * solUsd < CARD_VALUE_USD * CARD_PRICE_BUFFER) continue;
       const lastCardAt = coinRewards[0] ? Date.parse(coinRewards[0].createdAt) : 0;
-      candidates.push({ token, kind, list, total, wallet, available, card, lastCardAt });
+      candidates.push({ token, kind, list, total, wallet, available, lastCardAt });
     } catch (error) {
       console.error("reward tickets failed", token.mint, error instanceof Error ? error.message : error);
     }
@@ -314,17 +268,19 @@ async function drawAll() {
   candidates.sort((a, b) => a.lastCardAt - b.lastCardAt || Number(b.available - a.available));
   const pick = candidates[0];
   if (!pick) return;
-  const { token, kind, list, total, wallet, available, card } = pick;
+  const { token, kind, list, total, wallet, available } = pick;
   try {
-    const invoice = await createSolInvoice(kind, card, wallet.publicKey.toBase58());
-    const cost = invoice.lamports + PAYMENT_FEE_LAMPORTS;
-    if (cost > available) return;
+    const quote = await validateCard(kind);
+    if (quote + PAYMENT_FEE_LAMPORTS > available) return;
+    const order = await createCardOrder(kind);
+    const cost = order.lamports + PAYMENT_FEE_LAMPORTS;
+    if (cost > available) throw new Error(`Order ${order.id} costs more than the wallet holds; left unpaid`);
 
     const { blockhash } = await conn.getLatestBlockhash("finalized");
-    const seed = `${blockhash}:${token.mint}:${invoice.id}`;
+    const seed = `${blockhash}:${token.mint}:${order.id}`;
     const { winner } = drawWinner(list, seed);
     const paymentSignature = await sendServerTransaction(wallet, [
-      SystemProgram.transfer({ fromPubkey: wallet.publicKey, toPubkey: new PublicKey(invoice.address), lamports: invoice.lamports }),
+      SystemProgram.transfer({ fromPubkey: wallet.publicKey, toPubkey: new PublicKey(order.address), lamports: order.lamports }),
     ]);
     recordPool(token.mint, available - cost, 0n);
     addReward({
@@ -335,10 +291,11 @@ async function drawAll() {
       eligibleHolders: list.length,
       seed,
       card: kind,
-      product: giftCardProduct(kind),
-      valueUsd: card.value,
-      invoiceId: invoice.id,
-      orderId: invoice.orderId,
+      provider: "cryptorefills",
+      product: cardProduct(kind),
+      valueUsd: CARD_VALUE_USD,
+      invoiceId: order.id,
+      orderId: order.id,
       priceLamports: cost.toString(),
       paymentSignature,
       status: "pending",
@@ -348,15 +305,15 @@ async function drawAll() {
       revealedAt: null,
     });
   } catch (error) {
-    console.error("reward draw failed", token.mint, error instanceof Error ? error.message : error);
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("reward draw failed", token.mint, message);
+    return `${token.symbol}: ${message}`;
   }
 }
 
-/** The cheapest card of this kind plus Bitrefill's markup: what a coin's wallet needs before it draws. */
-export async function cardThresholdUsd(kind: CardKind) {
-  if (!bitrefillConfigured()) return SMALLEST_CARD_USD * CARD_PRICE_BUFFER;
-  const cards = await denominations(kind).catch(() => []);
-  return (cards[0]?.value ?? SMALLEST_CARD_USD) * CARD_PRICE_BUFFER;
+/** What a coin's wallet needs before it can draw: one card plus room for price movement. */
+export async function cardThresholdUsd(_kind: CardKind) {
+  return CARD_VALUE_USD * CARD_PRICE_BUFFER;
 }
 
 /** Public view for the rewards page: prize money per coin and recent draws (never the codes). */
@@ -411,7 +368,7 @@ export async function rewardsOverview() {
     thresholds,
     minHolding: MIN_HOLDING_TOKENS,
     roundMinutes: ROUND_MINUTES,
-    live: bitrefillConfigured(),
+    live: cryptorefillsConfigured(),
     lastRunAt: rewardsStatus().lastRunAt,
   };
 }
@@ -451,8 +408,8 @@ export async function runRewardsRound() {
     await ensureSplits();
     await distributeAll();
     await settleRewards();
-    await drawAll();
-    setRewardsStatus({ lastRunAt: new Date().toISOString(), lastError: null });
+    const drawError = await drawAll();
+    setRewardsStatus({ lastRunAt: new Date().toISOString(), lastError: drawError ?? null });
   } catch (error) {
     console.error("rewards round failed", error);
     setRewardsStatus({ lastRunAt: new Date().toISOString(), lastError: error instanceof Error ? error.message : String(error) });

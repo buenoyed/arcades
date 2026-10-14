@@ -109,8 +109,8 @@ export default function DocsPage() {
             <h2>Holder rewards</h2>
             <ol>
               <li>Each Steam or Roblox coin has its own gift card wallet. Every {REWARDS_ROUND_MINUTES} minutes the holder half of its fees is paid into it.</li>
-              <li>Once that wallet can cover a card, we buy one through Bitrefill: a $30 Steam USD gift card for Steam coins (about $34.50 with fees), or a Roblox USD gift card from $10 (about $11.50) for Roblox coins.</li>
-              <li>Bitrefill limits how many cards we can buy a day, so cards go out one at a time through the day. The coin that has waited longest goes next, and its prize money keeps growing while it waits.</li>
+              <li>Once that wallet can cover a card, we buy one through Cryptorefills with SOL: a $20 Steam USD gift card for Steam coins, or a $20 Roblox USD gift card for Roblox coins.</li>
+              <li>One card is bought every {REWARDS_ROUND_MINUTES} minutes across all coins. The coin that has waited longest goes next, and its prize money keeps growing while it waits.</li>
               <li>
                 One winner is drawn at random from every wallet holding at least{" "}
                 {MIN_HOLDING_TOKENS.toLocaleString("en-US")} of that coin.

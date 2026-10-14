@@ -74,6 +74,8 @@ export type RewardRecord = {
   seed: string;
   /** Missing on prizes drawn before Roblox cards existed, which were all Steam. */
   card?: CardKind;
+  /** Missing on prizes bought before the switch to Cryptorefills, which were all Bitrefill. */
+  provider?: "bitrefill" | "cryptorefills";
   product: string;
   valueUsd: number;
   invoiceId: string;

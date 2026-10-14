@@ -101,8 +101,8 @@ export default function PrivacyPage() {
           <h3>Holder rewards</h3>
           <p>
             To share holder rewards we read public token balances from the blockchain, keep each wallet&apos;s reward
-            balance, and publish the wallet address and value of each gift card sent. Gift cards are bought from Bitrefill with SOL; we send
-            Bitrefill only the order, never your identity. The gift card code is stored encrypted and shown only to the
+            balance, and publish the wallet address and value of each gift card sent. Gift cards are bought from Cryptorefills with SOL; we send
+            Cryptorefills only the order and our own email, never your identity. The gift card code is stored encrypted and shown only to the
             winning wallet after it signs a free message that proves ownership. That signature is checked once and not
             stored.
           </p>
@@ -112,7 +112,7 @@ export default function PrivacyPage() {
           <ul>
             <li>the sign-in provider you choose, as part of its official login;</li>
             <li>Solana RPC providers and pump.fun, to send transactions and upload coin metadata to IPFS (which is public);</li>
-            <li>Bitrefill, to buy the Steam and Roblox gift cards given to holders;</li>
+            <li>Cryptorefills, to buy the Steam and Roblox gift cards given to holders;</li>
             <li>our hosting provider, which stores the service&apos;s data on our behalf;</li>
             <li>authorities, if required by law.</li>
           </ul>
