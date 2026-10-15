@@ -1,4 +1,4 @@
-import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, writeSync } from "fs";
+import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, writeSync } from "fs";
 import { join, resolve } from "path";
 import { Keypair } from "@solana/web3.js";
 import bs58 from "bs58";
@@ -40,6 +40,21 @@ export function readVault(creatorKey: string): VaultRecord | null {
   } catch {
     return null;
   }
+}
+
+/** Every wallet in the vault: creator fee wallets, coin gift card wallets and the platform wallet. */
+export function listVaults(): VaultRecord[] {
+  if (!existsSync(vaultDir())) return [];
+  return readdirSync(vaultDir())
+    .filter((name) => name.endsWith(".json"))
+    .flatMap((name) => {
+      try {
+        const record = JSON.parse(readFileSync(join(vaultDir(), name), "utf8")) as VaultRecord;
+        return record.creatorKey && record.walletAddress && record.encryptedSecretKey ? [record] : [];
+      } catch {
+        return [];
+      }
+    });
 }
 
 function createVerifiedKeypair() {
