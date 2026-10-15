@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "crypto";
 import { cookies } from "next/headers";
 import { appUrl } from "@/lib/env";
-import { ensureCreator, steamUser, youtubeIdentity, type ResolvedIdentity } from "@/lib/identities";
+import { ensureCreator, fortniteSignedIn, steamUser, youtubeIdentity, type ResolvedIdentity } from "@/lib/identities";
 import { creatorKey, type ProviderId } from "@/lib/providers";
 import { addSessionIdentity } from "@/lib/session";
 
@@ -14,6 +14,7 @@ type OAuthProvider = {
   pkce: boolean;
   basicAuth?: boolean;
   extraAuthorize?: Record<string, string>;
+  extraToken?: () => Record<string, string>;
   profile: (accessToken: string) => Promise<ResolvedIdentity[]>;
 };
 
@@ -141,6 +142,27 @@ export const OAUTH: Partial<Record<ProviderId, OAuthProvider>> = {
       ];
     },
   },
+  fortnite: {
+    authorizeUrl: "https://www.epicgames.com/id/authorize",
+    tokenUrl: "https://api.epicgames.dev/epic/oauth/v2/token",
+    clientIdEnv: "EPIC_CLIENT_ID",
+    clientSecretEnv: "EPIC_CLIENT_SECRET",
+    scope: "basic_profile",
+    pkce: false,
+    basicAuth: true,
+    extraToken: (): Record<string, string> => {
+      const deployment = process.env.EPIC_DEPLOYMENT_ID?.trim();
+      return deployment ? { deployment_id: deployment } : {};
+    },
+    async profile(token) {
+      const me = await getJson<{ sub?: string; preferred_username?: string }>(
+        "https://api.epicgames.dev/epic/oauth/v2/userInfo",
+        { Authorization: `Bearer ${token}` },
+      );
+      if (!me.sub) throw new Error("epic profile");
+      return [fortniteSignedIn(me.sub, me.preferred_username ?? null)];
+    },
+  },
 };
 
 const COOKIE_OPTS = {
@@ -215,6 +237,7 @@ export async function exchangeCode(provider: ProviderId, code: string, verifier:
   });
   if (!config.basicAuth) body.set("client_secret", clientSecret);
   if (verifier) body.set("code_verifier", verifier);
+  for (const [key, value] of Object.entries(config.extraToken?.() ?? {})) body.set(key, value);
   const headers: Record<string, string> = {
     "Content-Type": "application/x-www-form-urlencoded",
     Accept: "application/json",

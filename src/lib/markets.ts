@@ -106,7 +106,7 @@ async function liveData(mints: string[]) {
   return result;
 }
 
-/** Coins shown on the home page and markets: Steam and Roblox only. Older coins still open by link. */
+/** Coins shown on the home page and markets: Steam, Roblox and Fortnite only. Older coins still open by link. */
 export function listedTokens() {
   return visibleTokens(listTokens()).filter((token) => isActiveProvider(token.creatorKey.slice(0, token.creatorKey.indexOf(":"))));
 }

@@ -98,7 +98,7 @@ export function RewardsMine() {
           <p className="silk dim" style={{ margin: "0 0 .3rem" }}>Your odds in the next draws</p>
           {balance.coins.length === 0 ? (
             <p className="dim" style={{ margin: 0, fontSize: ".85rem" }}>
-              You&apos;re not in any draw yet. Hold {MIN_HOLDING_TOKENS.toLocaleString("en-US")}+ tokens of a Steam or Roblox coin
+              You&apos;re not in any draw yet. Hold {MIN_HOLDING_TOKENS.toLocaleString("en-US")}+ tokens of a Steam, Roblox or Fortnite coin
               through one draw ({REWARDS_ROUND_MINUTES} minutes) to enter its next one.
             </p>
           ) : (
@@ -120,7 +120,7 @@ export function RewardsMine() {
       {prizes !== null &&
         (prizes.length === 0 ? (
           <p className="dim" style={{ margin: 0 }}>
-            No cards for this wallet yet. Hold at least {MIN_HOLDING_TOKENS.toLocaleString("en-US")} tokens of any Steam or Roblox coin on ARCADES to enter its draws.
+            No cards for this wallet yet. Hold at least {MIN_HOLDING_TOKENS.toLocaleString("en-US")} tokens of any Steam, Roblox or Fortnite coin on ARCADES to enter its draws.
           </p>
         ) : (
           <div className="stack">

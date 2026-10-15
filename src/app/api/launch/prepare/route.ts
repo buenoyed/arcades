@@ -53,7 +53,7 @@ export async function POST(request: Request) {
   const parsed = schema.safeParse(fields);
   if (!parsed.success) return json({ error: parsed.error.issues[0]?.message ?? "Check the form." }, 400);
   const input = parsed.data;
-  if (!isActiveProvider(input.provider)) return json({ error: "Coins can only be launched for Steam or Roblox." }, 400);
+  if (!isActiveProvider(input.provider)) return json({ error: "Coins can only be launched for Steam, Roblox or Fortnite." }, 400);
 
   try {
     if (!(await hasLaunchTable())) {

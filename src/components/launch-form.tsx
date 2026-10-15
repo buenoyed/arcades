@@ -232,7 +232,7 @@ export function LaunchForm() {
             </div>
             <div className="kv">
               <span>Claim with</span>
-              <span style={{ textAlign: "right" }}>{meta ? (identity?.provider === "steam" ? "Steamworks key" : identity?.provider === "steamuser" ? "Steam login" : `${meta.label} login`) : "—"}</span>
+              <span style={{ textAlign: "right" }}>{meta ? (identity?.provider === "steam" ? "Steamworks key" : identity?.provider === "steamuser" ? "Steam login" : identity?.provider === "fortnite" ? "Epic Games login" : `${meta.label} login`) : "—"}</span>
             </div>
             <div className="kv">
               <span>Network</span>
@@ -272,7 +272,7 @@ export function LaunchForm() {
               ? `Half go to the verified ${meta?.label} account, half buy ${CARDS[card].name}s for holders of ${MIN_HOLDING_TOKENS.toLocaleString("en-US")}+ tokens.`
               : identity
                 ? `All of them go to the verified ${meta?.label} account.`
-                : `Half go to the verified account, half buy Steam or Roblox gift cards for holders.`}
+                : `Half go to the verified account, half buy Steam, Roblox or Fortnite gift cards for holders.`}
           </p>
         </div>
       </aside>

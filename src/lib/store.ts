@@ -34,7 +34,7 @@ export type TokenRecord = {
   telegram: string | null;
   website: string | null;
   createdAt: string;
-  /** Set once the coin's locked 50/50 pump.fun fee split is live. Only Steam and Roblox coins get one. */
+  /** Set once the coin's locked 50/50 pump.fun fee split is live. Only Steam, Roblox and Fortnite coins get one. */
   split?: { config: string; signature: string; at: string } | null;
   /** The launch transaction already sent the split's setup cost to the creator wallet. */
   splitPrefunded?: boolean;

@@ -14,7 +14,7 @@ const STATUS: Record<string, string> = { delivered: "Sent", pending: "Buying car
 export default async function RewardsPage() {
   const overview = await rewardsOverview();
   const minHolding = overview.minHolding.toLocaleString("en-US");
-  const cheapest = Math.min(overview.thresholds.steam, overview.thresholds.roblox);
+  const cheapest = Math.min(...Object.values(overview.thresholds));
   return (
     <section className="section">
       <div className="wrap stack" style={{ gap: "2.5rem" }}>
@@ -22,12 +22,13 @@ export default async function RewardsPage() {
           <div className="section__head">
             <div>
               <p className="kicker">FOR HOLDERS</p>
-              <h2>Steam &amp; Roblox gift card draws</h2>
+              <h2>Steam, Roblox &amp; Fortnite gift card draws</h2>
             </div>
           </div>
           <p className="dim" style={{ maxWidth: "72ch", marginTop: "-.5rem" }}>
             Coins launched for a Steam game or Steam account split their creator fees 50/50: half to the dev, half into that
-            coin&apos;s own wallet for {CARDS.steam.name}s. Roblox coins do the same with {CARDS.roblox.name}s. Every{" "}
+            coin&apos;s own wallet for {CARDS.steam.name}s. Roblox coins do the same with {CARDS.roblox.name}s, and
+            Fortnite creator coins with {CARDS.fortnite.name}s. Every{" "}
             {overview.roundMinutes} minutes, each coin whose wallet can cover a card (from {formatUsd(cheapest)}) buys one
             and draws one random winner from wallets holding {minHolding}+ tokens.
           </p>

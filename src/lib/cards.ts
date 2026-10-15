@@ -1,4 +1,6 @@
-export type CardKind = "steam" | "roblox";
+export type CardKind = "steam" | "roblox" | "fortnite";
+
+export const CARD_KINDS: CardKind[] = ["steam", "roblox", "fortnite"];
 
 export const CARDS: Record<CardKind, { label: string; name: string; redeemUrl: string; redeemLabel: string; redeemHint: string }> = {
   steam: {
@@ -15,10 +17,17 @@ export const CARDS: Record<CardKind, { label: string; name: string; redeemUrl: s
     redeemLabel: "Redeem on Roblox",
     redeemHint: "Enter the PIN at roblox.com/redeem in a browser. It doesn't work in the Roblox app.",
   },
+  fortnite: {
+    label: "Fortnite",
+    name: "Fortnite USD gift card",
+    redeemUrl: "https://www.epicgames.com/redeem",
+    redeemLabel: "Redeem on Epic Games",
+    redeemHint: "Enter the PIN at epicgames.com/redeem. It adds the value to your Epic account for V-Bucks and more.",
+  },
 };
 
 /** Platforms whose coins split fees 50/50 with holders. Every other platform's creator keeps 100%. */
-const BY_PROVIDER: Record<string, CardKind> = { steam: "steam", steamuser: "steam", roblox: "roblox" };
+const BY_PROVIDER: Record<string, CardKind> = { steam: "steam", steamuser: "steam", roblox: "roblox", fortnite: "fortnite" };
 
 export function cardForProvider(provider: string | null | undefined): CardKind | null {
   return (provider && BY_PROVIDER[provider]) || null;

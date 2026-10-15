@@ -14,7 +14,7 @@ const MARQUEE = "LAUNCH A COIN ✦ EVERY TRADE = FEES ✦ FEES FUND THE GAME ✦
 const STEPS = [
   {
     title: "LAUNCH A COIN",
-    body: "Pick any Steam game, Steam player or Roblox creator. It goes live on pump.fun.",
+    body: "Pick any Steam game, Steam player, Roblox creator or Fortnite creator. It goes live on pump.fun.",
     icon: "M7 1h2v1h1v2h1v5h1v1h1v3h-2v-1h-1v1H5v-1H4v1H2v-3h1V9h1V4h1V2h1V1h1zm0 4v2h2V5z",
   },
   {
@@ -76,8 +76,8 @@ export default async function Home() {
             <div className="about__copy" data-reveal>
               <p>ARCADES is where games get funded by the people who play them, on pump.fun.</p>
               <p>
-                Launch a coin for any Steam game, Steam player or Roblox creator. Every trade pays creator fees into a
-                wallet only the real dev can claim, and buys Steam or Roblox gift cards for holders. No permission needed
+                Launch a coin for any Steam game, Steam player, Roblox creator or Fortnite creator. Every trade pays creator
+                fees into a wallet only the real dev can claim, and buys Steam, Roblox or Fortnite gift cards for holders. No permission needed
                 to launch, and no way for anyone else to take the fees.
               </p>
               <p className="dim">&gt; build games. earn from every trade._</p>

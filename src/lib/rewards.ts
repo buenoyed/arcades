@@ -155,7 +155,7 @@ async function ensureSplits() {
 
 /**
  * Pays out each coin's split into its own rewards wallet and records the prize money there.
- * Older coins outside Steam and Roblox pass that half on to their creator instead.
+ * Older coins outside Steam, Roblox and Fortnite pass that half on to their creator instead.
  */
 async function distributeAll() {
   const conn = connection();
@@ -327,12 +327,13 @@ export async function cardThresholdUsd(_kind: CardKind) {
 
 /** Public view for the rewards page: prize money per coin and recent draws (never the codes). */
 export async function rewardsOverview() {
-  const [solUsd, steamThreshold, robloxThreshold] = await Promise.all([
+  const [solUsd, steamThreshold, robloxThreshold, fortniteThreshold] = await Promise.all([
     solPriceUsd().catch(() => 0),
     cardThresholdUsd("steam"),
     cardThresholdUsd("roblox"),
+    cardThresholdUsd("fortnite"),
   ]);
-  const thresholds: Record<CardKind, number> = { steam: steamThreshold, roblox: robloxThreshold };
+  const thresholds: Record<CardKind, number> = { steam: steamThreshold, roblox: robloxThreshold, fortnite: fortniteThreshold };
   const pools = listPools();
   const usd = (lamports: string) => (Number(lamports) / 1e9) * solUsd;
   const coins = visibleTokens(listTokens())

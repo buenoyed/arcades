@@ -2,7 +2,7 @@ import type { CardKind } from "@/lib/cards";
 
 const BASE = "https://api.cryptorefills.com";
 
-/** Every card is this many US dollars, Steam and Roblox alike. */
+/** Every card is this many US dollars, Steam, Roblox and Fortnite alike. */
 export const CARD_VALUE_USD = 20;
 
 /** Cryptorefills emails every code here as well as returning it, so it must be an inbox the owner controls. */
@@ -49,7 +49,13 @@ function orderBody(card: CardKind) {
   const delivery =
     card === "steam"
       ? { brand_name: "Steam", country_code: "US", denomination: `${CARD_VALUE_USD} USD`, beneficiary_account: email }
-      : { brand_name: "Roblox", country_code: "US", denomination: "range", product_value: CARD_VALUE_USD, beneficiary_account: email };
+      : {
+          brand_name: card === "fortnite" ? "Fortnite" : "Roblox",
+          country_code: "US",
+          denomination: "range",
+          product_value: CARD_VALUE_USD,
+          beneficiary_account: email,
+        };
   return {
     deliveries: [delivery],
     payment: { type: "via", coin: "SOL", network: "Solana", payment_via: "USER_WALLET" },

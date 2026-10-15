@@ -27,7 +27,7 @@ export default function PrivacyPage() {
           </ul>
           <h3>Information from sign-in providers</h3>
           <p>
-            When you sign in with Steam, GitHub, X, Twitch, Google (YouTube), Roblox or itch.io to prove you own an account, we
+            When you sign in with Steam, GitHub, X, Twitch, Google (YouTube), Roblox, Epic Games or itch.io to prove you own an account, we
             receive only basic public profile information from that provider:
           </p>
           <ul>
@@ -112,7 +112,7 @@ export default function PrivacyPage() {
           <ul>
             <li>the sign-in provider you choose, as part of its official login;</li>
             <li>Solana RPC providers and pump.fun, to send transactions and upload coin metadata to IPFS (which is public);</li>
-            <li>Cryptorefills, to buy the Steam and Roblox gift cards given to holders;</li>
+            <li>Cryptorefills, to buy the Steam, Roblox and Fortnite gift cards given to holders;</li>
             <li>our hosting provider, which stores the service&apos;s data on our behalf;</li>
             <li>authorities, if required by law.</li>
           </ul>

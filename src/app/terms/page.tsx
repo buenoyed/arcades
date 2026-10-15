@@ -60,7 +60,7 @@ export default function TermsPage() {
           <h2>6. Third-party services</h2>
           <p>
             The Service relies on third parties including pump.fun, Solana, wallet providers, and sign-in providers such as
-            Valve (Steam), itch.io, Roblox, GitHub, X, Twitch and Google (YouTube). Your use of them is governed by their own
+            Valve (Steam), itch.io, Roblox, Epic Games (Fortnite), GitHub, X, Twitch and Google (YouTube). Your use of them is governed by their own
             terms, including the{" "}
             <a className="link" href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">YouTube Terms of Service</a>. ARCADES is
             not affiliated with or endorsed by any of them.

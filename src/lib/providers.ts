@@ -32,6 +32,14 @@ export const PROVIDERS = [
     proof: "The creator puts a one-time code in their Roblox profile About.",
   },
   {
+    id: "fortnite",
+    label: "Fortnite",
+    kind: "Fortnite creator",
+    placeholder: "Creator code, fortnite.com/@name or island code",
+    blurb: "Back a Fortnite island creator.",
+    proof: "The creator signs in with their Epic Games account through Epic's official login.",
+  },
+  {
     id: "github",
     label: "GitHub",
     kind: "Game dev / studio",
@@ -72,7 +80,7 @@ export type Provider = (typeof PROVIDERS)[number];
  * The platforms you can launch for. The rest stay defined so coins launched for them before
  * still show up and their creators can still sign in and claim.
  */
-const ACTIVE_IDS: readonly ProviderId[] = ["steam", "steamuser", "roblox"];
+const ACTIVE_IDS: readonly ProviderId[] = ["steam", "steamuser", "roblox", "fortnite"];
 export const ACTIVE_PROVIDERS = PROVIDERS.filter((item) => ACTIVE_IDS.includes(item.id));
 
 export function isActiveProvider(value: string): value is ProviderId {
@@ -98,6 +106,7 @@ export function signInLabel(provider: string) {
   if (provider === "steam") return "Verify a Steam game";
   if (provider === "roblox") return "Verify with Roblox";
   if (provider === "steamuser") return "Continue with Steam";
+  if (provider === "fortnite") return "Continue with Epic Games";
   return `Continue with ${providerMeta(provider).label}`;
 }
 

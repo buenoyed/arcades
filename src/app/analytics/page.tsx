@@ -41,10 +41,12 @@ export default async function AnalyticsPage() {
   };
   const steam = byCard("steam");
   const roblox = byCard("roblox");
+  const fortnite = byCard("fortnite");
   const winners = new Set(sent.map((reward) => reward.winner)).size;
 
   const steamCoins = records.filter((token) => cardForCreatorKey(token.creatorKey) === "steam").length;
   const robloxCoins = records.filter((token) => cardForCreatorKey(token.creatorKey) === "roblox").length;
+  const fortniteCoins = records.filter((token) => cardForCreatorKey(token.creatorKey) === "fortnite").length;
   const top = [...tokens].sort((a, b) => (b.marketCapUsd ?? 0) - (a.marketCapUsd ?? 0)).slice(0, 5);
   const latest = records[0] ?? null;
 
@@ -73,6 +75,7 @@ export default async function AnalyticsPage() {
               <div className="kv"><span>Creators with coins</span><span>{creators}</span></div>
               <div className="kv"><span>Steam coins</span><span>{steamCoins}</span></div>
               <div className="kv"><span>Roblox coins</span><span>{robloxCoins}</span></div>
+              <div className="kv"><span>Fortnite coins</span><span>{fortniteCoins}</span></div>
               <div className="kv"><span>Graduated</span><span>{graduated}</span></div>
             </div>
           </div>
@@ -92,6 +95,7 @@ export default async function AnalyticsPage() {
               <div className="kv"><span>Cards sent</span><span>{sent.length}</span></div>
               <div className="kv"><span>{CARDS.steam.label} cards</span><span>{steam.count} · {formatUsd(steam.usd)}</span></div>
               <div className="kv"><span>{CARDS.roblox.label} cards</span><span>{roblox.count} · {formatUsd(roblox.usd)}</span></div>
+              <div className="kv"><span>{CARDS.fortnite.label} cards</span><span>{fortnite.count} · {formatUsd(fortnite.usd)}</span></div>
               <div className="kv"><span>Unique winners</span><span>{winners}</span></div>
               <div className="kv"><span>Last card</span><span>{sent[0] ? timeAgo(sent[0].createdAt) : "—"}</span></div>
             </div>

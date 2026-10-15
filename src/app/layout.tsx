@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://usearcades.fun"),
   title: { default: "ARCADES — the game launchpad", template: "%s · ARCADES" },
   description:
-    "Launch a pump.fun coin for any Steam game, Steam player or Roblox creator. Every trade pays the real dev and buys Steam or Roblox gift cards for holders.",
+    "Launch a pump.fun coin for any Steam game, Steam player, Roblox creator or Fortnite creator. Every trade pays the real dev and buys Steam, Roblox or Fortnite gift cards for holders.",
   icons: { icon: "/assets/img/dice.png" },
   openGraph: { title: "ARCADES", description: "The game launchpad. Fees fund the game.", images: ["/assets/clips/c02.jpg"] },
 };

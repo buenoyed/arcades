@@ -39,7 +39,7 @@ export function platformKeypair() {
 
 const coinVault = (mint: string) => `rewards:${mint}`;
 
-/** Each Steam or Roblox coin's own gift card wallet: receives the holder 50% and pays for that coin's cards. */
+/** Each Steam, Roblox or Fortnite coin's own gift card wallet: receives the holder 50% and pays for that coin's cards. */
 export function coinRewardsAddress(mint: string) {
   return new PublicKey(getOrCreateVault(coinVault(mint)).walletAddress);
 }
@@ -150,7 +150,7 @@ export async function distributeSplit(mint: string, minLamports: number) {
 }
 
 /**
- * Coins outside Steam and Roblox have no holder cards, but older ones already have a locked
+ * Coins outside Steam, Roblox and Fortnite have no holder cards, but older ones already have a locked
  * split. Their rewards wallet passes its half on to the creator's fee wallet, so the creator gets 100%.
  */
 export async function forwardToCreator(token: TokenRecord, minLamports: number) {

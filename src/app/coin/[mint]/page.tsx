@@ -175,7 +175,7 @@ export default async function CoinPage({ params, searchParams }: Props) {
                     {MIN_HOLDING_TOKENS.toLocaleString("en-US")}+ ${token.symbol} wins it. Holding more raises your odds.
                   </>
                 ) : (
-                  <>Holder gift cards are for Steam and Roblox coins only. Every creator fee from this coin goes to {creatorName(creator)}.</>
+                  <>Holder gift cards are for Steam, Roblox and Fortnite coins only. Every creator fee from this coin goes to {creatorName(creator)}.</>
                 )}
               </p>
             </div>

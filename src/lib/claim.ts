@@ -46,7 +46,7 @@ async function ammVaultLamports(creator: PublicKey) {
   return { exists: true, lamports: Number(balance?.value.amount ?? 0) };
 }
 
-/** The creator's share of a coin's split vault: half for Steam and Roblox coins, all of it for older coins whose holder half is forwarded. */
+/** The creator's share of a coin's split vault: half for Steam, Roblox and Fortnite coins, all of it for older coins whose holder half is forwarded. */
 async function pendingFromSplit(token: TokenRecord) {
   const vault = await pump()
     .getCreatorVaultBalance(feeSharingConfigPda(new PublicKey(token.mint)))

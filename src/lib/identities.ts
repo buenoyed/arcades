@@ -49,6 +49,12 @@ export function normalizeQuery(provider: ProviderId, value: string) {
       const user = noScheme.match(/roblox\.com\/users\/(\d+)/i);
       return user?.[1] ?? raw;
     }
+    case "fortnite": {
+      const island = noScheme.match(/\b(\d{4}-\d{4}-\d{4})\b/);
+      if (island?.[1]) return island[1];
+      const page = noScheme.match(/fortnite\.com\/@([^/?#]+)/i);
+      return (page?.[1] ?? raw).toLowerCase();
+    }
     case "github":
       return noScheme.replace(/^github\.com\//i, "").split(/[/?#]/)[0] ?? raw;
     case "twitter":
@@ -247,6 +253,73 @@ async function searchRoblox(query: string): Promise<ResolvedIdentity[]> {
   ];
 }
 
+// ---------- Fortnite ----------
+
+const ISLAND_CODE = /^\d{4}-\d{4}-\d{4}$/;
+
+function fortniteIdentity(accountId: string, code: string, name: string | null, island: string | null): ResolvedIdentity {
+  return {
+    provider: "fortnite",
+    providerId: accountId,
+    handle: code,
+    displayName: name || code,
+    avatar: null,
+    url: `https://www.fortnite.com/@${encodeURIComponent(code)}`,
+    subtitle: island ? `Made ${island}` : `@${code}`,
+  };
+}
+
+/**
+ * Finds a Fortnite creator by creator code or by one of their island codes. Island codes go
+ * through Epic's public Fortnite Ecosystem API; creator codes map to the Epic account through
+ * fortnite-api.com, which is the account they sign in with to claim.
+ */
+async function searchFortnite(query: string): Promise<ResolvedIdentity[]> {
+  let code = query.toLowerCase();
+  let island: string | null = null;
+  if (ISLAND_CODE.test(query)) {
+    const { data } = await getJson<{ creatorCode?: string; title?: string }>(
+      `https://api.fortnite.com/ecosystem/v1/islands/${query}`,
+    );
+    if (!data?.creatorCode) return [];
+    code = data.creatorCode.toLowerCase();
+    island = data.title?.trim() || null;
+  }
+  if (!/^[a-z0-9._-]{2,40}$/.test(code)) return [];
+  const { data } = await getJson<{ data?: { code?: string; account?: { id?: string; name?: string }; status?: string } }>(
+    `https://fortnite-api.com/v2/creatorcode?name=${encodeURIComponent(code)}`,
+  );
+  const account = data?.data?.account;
+  if (!account?.id || !/^[a-f0-9]{32}$/.test(account.id) || data?.data?.status !== "ACTIVE") return [];
+  return [fortniteIdentity(account.id, data.data?.code?.toLowerCase() || code, account.name ?? null, island)];
+}
+
+/** The signed-in Epic account, keeping the creator code a coin was launched under when we know it. */
+export function fortniteSignedIn(accountId: string, displayName: string | null): ResolvedIdentity {
+  const known = getCreator(creatorKey("fortnite", accountId));
+  if (known) {
+    return {
+      provider: "fortnite",
+      providerId: accountId,
+      handle: known.handle,
+      displayName: known.displayName || displayName,
+      avatar: known.avatar,
+      url: known.url,
+      subtitle: known.subtitle,
+    };
+  }
+  const name = displayName || accountId;
+  return {
+    provider: "fortnite",
+    providerId: accountId,
+    handle: name,
+    displayName: name,
+    avatar: null,
+    url: "https://www.fortnite.com/creative/discover",
+    subtitle: "Epic Games account",
+  };
+}
+
 // ---------- GitHub ----------
 
 async function searchGithub(query: string): Promise<ResolvedIdentity[]> {
@@ -391,6 +464,7 @@ const SEARCHERS: Record<ProviderId, (query: string) => Promise<ResolvedIdentity[
   steamuser: searchSteamUser,
   itch: searchItch,
   roblox: searchRoblox,
+  fortnite: searchFortnite,
   github: searchGithub,
   twitter: searchTwitter,
   twitch: searchTwitch,

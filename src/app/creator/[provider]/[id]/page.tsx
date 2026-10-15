@@ -89,7 +89,7 @@ export default async function CreatorPage({ params }: Props) {
               <div>
                 <div className="kv"><span>Fee wallet</span><Copy value={creator.walletAddress} /></div>
                 <div className="kv"><span>Split</span><span style={{ whiteSpace: "normal", textAlign: "right" }}>{splitText(card, name)}</span></div>
-                <div className="kv"><span>Claim with</span><span>{provider === "steam" ? "Steamworks key" : provider === "roblox" ? "Code in Roblox About" : `${meta.label} login`}</span></div>
+                <div className="kv"><span>Claim with</span><span>{provider === "steam" ? "Steamworks key" : provider === "roblox" ? "Code in Roblox About" : provider === "fortnite" ? "Epic Games login" : `${meta.label} login`}</span></div>
               </div>
               <p className="hint" style={{ margin: 0 }}>
                 The fee wallet was made for this {meta.label} account only. Nobody else can withdraw from it, launchers included.

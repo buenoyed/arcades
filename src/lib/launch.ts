@@ -58,8 +58,8 @@ function computeBudget(units: number) {
 }
 
 /**
- * The launch: create_v2 with the creator's fee wallet as creator and the launch fee. Steam and
- * Roblox coins also get the locked 50/50 holder split in the same instruction list, so they never
+ * The launch: create_v2 with the creator's fee wallet as creator and the launch fee. Steam,
+ * Roblox and Fortnite coins also get the locked 50/50 holder split in the same instruction list, so they never
  * trade without it, and their dev buy trades against the sharing config's vault. Without
  * `rewards`, the creator keeps 100% of fees.
  */
